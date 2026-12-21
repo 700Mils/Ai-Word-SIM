@@ -1,5 +1,6 @@
 /* ==========================================================================
-   TESSERA WORKER — keeps local neural inference off the editor's UI thread.
+   TESSERA WORKER — keeps local inference off the editor's UI thread.
+   Generates one sprite at a time to reduce peak memory on 8 GB laptops.
    Model weights are downloaded from the public Hugging Face repository and
    cached locally. No prompt or image is sent to a generation API.
    ========================================================================== */
@@ -42,9 +43,26 @@ self.addEventListener("message", async event => {
   if (data.type === "generate") {
     try {
       const loaded = await loadModel();
-      const sprites = await loaded.generate(data.prompt, { count: 4, seed: Number(data.seed) || undefined, steps: 16, guidance: 3 });
-      const pixels = sprites.map(sprite => new Uint8ClampedArray(sprite.rgba));
-      self.postMessage({ type: "result", sprites: pixels }, pixels.map(sprite => sprite.buffer));
+      const sprites = [];
+      // A single-sprite batch avoids the large temporary tensors used by a
+      // four-sprite batch. This is slower overall but safer on modest RAM.
+      for (let index = 0; index < 4; index++) {
+        self.postMessage({ type: "generation-progress", completed: index, total: 4, step: 0 });
+        const result = await loaded.generate(data.prompt, {
+          count: 1,
+          seed: Number.isFinite(Number(data.seed)) ? Number(data.seed) + index : undefined,
+          steps: 16,
+          guidance: 3,
+          onStep(step) {
+            self.postMessage({ type: "generation-progress", completed: index, total: 4, step: step + 1 });
+          }
+        });
+        if (!Array.isArray(result) || !result[0] || !result[0].rgba) {
+          throw new Error("The model returned an unexpected sprite format.");
+        }
+        sprites.push(new Uint8ClampedArray(result[0].rgba));
+      }
+      self.postMessage({ type: "result", sprites }, sprites.map(sprite => sprite.buffer));
     } catch (error) {
       self.postMessage({ type: "error", operation: "generate", message: error.message || String(error) });
     }
