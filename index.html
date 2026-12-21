@@ -844,6 +844,7 @@ async function battleFellowTurn(){
 $("battleFellowTurn").onclick=battleFellowTurn;
 
 
+document.addEventListener("DOMContentLoaded",()=>{
 const artOverlay=$("artStudioOverlay"),artFrame=$("artStudioFrame");
 $("openArtStudioBtn").onclick=()=>artOverlay.classList.add("open");
 $("closeArtStudioBtn").onclick=()=>artOverlay.classList.remove("open");
@@ -873,6 +874,7 @@ window.addEventListener("message",event=>{
  saveCharacterLibrary();render();scheduleAutosave();
  note("Imported "+character.name+" from AI Creative Studio"+(asset.frames&&asset.frames.length>1?" with "+asset.frames.length+" animation frames.":"."));
  artOverlay.classList.remove("open");
+});
 });
 
 })();
