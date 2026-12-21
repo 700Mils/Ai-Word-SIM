@@ -68,7 +68,7 @@
   }
 
   function generateAnimation(options) {
-    const count = clamp(Number(options.frames) || 4, 2, 8);
+    const count = clamp(Number(options.frames) || 4, 2, 60);
     return Array.from({ length: count }, (_, frame) => generate({ ...options, frame, frameCount: count }));
   }
 
@@ -228,7 +228,7 @@
       try {
         const data = generate({ prompt, width, height, seed });
         window.AIArtEngine.loadLocalImage(data);
-        const frames = Math.max(2, Math.min(8, Number($("localPixelFrames").value) || 4));
+        const frames = Math.max(2, Math.min(60, Number($("localPixelFrames").value) || 4));
         const makeFrames = $("localPixelAnimate").checked;
         if (makeFrames) {
           const sequence = Array.from({ length: frames }, (_, i) =>
