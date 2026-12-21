@@ -32,6 +32,19 @@ try{
  await page.locator("#manualPlayBtn").click();
  await page.waitForFunction(()=>document.querySelector("#artStatus").textContent.includes("up to 60 FPS"),{},{timeout:5000});
  await page.locator("#manualStopBtn").click();
+ // Auto-separate three disconnected opaque islands from one transparent PNG.
+ await page.locator("#rigAutoSeparate").click();
+ const separatedPng=await page.evaluate(()=>{
+  const c=document.createElement("canvas");c.width=32;c.height=32;
+  const x=c.getContext("2d");x.fillStyle="#ff0000";
+  x.fillRect(2,2,5,5);x.fillRect(14,3,5,7);x.fillRect(8,20,6,6);
+  return c.toDataURL("image/png").split(",")[1];
+ });
+ await page.locator("#rigPartUpload").setInputFiles({name:"separated-character.png",mimeType:"image/png",buffer:Buffer.from(separatedPng,"base64")});
+ await page.waitForFunction(()=>window.AICharacterRig?.getParts().length===5,{},{timeout:5000});
+ const separatedParts=await page.evaluate(()=>window.AICharacterRig.getParts().slice(2));
+ assert.equal(separatedParts.length,3,"three disconnected opaque regions should become three layers");
+ assert.deepEqual(separatedParts.map(p=>[p.width,p.height]),[[5,5],[5,7],[6,6]]);
  assert.deepEqual(errors,[]);
  console.log("PASS: independent transparent layers, transforms and 24-frame animation.");
 }finally{await browser.close()}
