@@ -96,7 +96,7 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 <label for="charBackstory">Backstory and self-knowledge</label><textarea id="charBackstory" rows="3" maxlength="2400" placeholder="History, beliefs, secrets they know, things they misunderstand…"></textarea>
 <label for="charPowers">Powers</label><textarea id="charPowers" rows="3" maxlength="1800" placeholder="One power per line. Explain what it does, limits, range and cost."></textarea>
 <label for="charSkills">Skills</label><textarea id="charSkills" rows="3" maxlength="1800" placeholder="One skill per line. Explain what they can actually do."></textarea>
-<label for="charAbilities">Abilities and attacks (one per line)</label><textarea id="charAbilities" rows="4" maxlength="2400" placeholder="Name | type (attack/defence/utility) | effect and limits | roll (yes/no)"></textarea>
+<label for="charAbilities">Abilities and attacks (one per line)</label><textarea id="charAbilities" rows="4" maxlength="2400" placeholder="Name | type (attack/defence/utility) | effect and limits | roll (yes/no) | damage (number)"></textarea>
 <label for="charGMNotes">Game-master instructions</label><textarea id="charGMNotes" rows="3" maxlength="2000" placeholder="Highest-priority direction from the Game Master for this character…"></textarea>
 <div class="two"><div><label for="charEnemy">Role</label><select id="charEnemy"><option value="ally">Ally / neutral</option><option value="enemy">Enemy</option><option value="npc">NPC</option></select></div><div><label for="charAIEnabled">AI control</label><select id="charAIEnabled"><option value="on">AI enabled</option><option value="off">AI off (GM control)</option></select></div></div>
 <label for="charAttackChoice">GM-selected attack / ability</label><select id="charAttackChoice"><option value="">No forced ability</option></select>
@@ -462,6 +462,16 @@ function updateAdvancedUI(){
  const sel=$("charAttackChoice");sel.innerHTML='<option value="">No forced ability</option>';
  if(c)getAbilities(c).forEach(a=>{const o=document.createElement("option");o.value=a.name;o.textContent=a.name+" · "+a.type;sel.append(o)});
  if(c&&c.forcedAbility)sel.value=c.forcedAbility;
+ $("charHealth").value=c?Number(c.health??100):100;$("charDefense").value=c?Number(c.defense||0):0;
+ const target=$("gmAttackTarget");target.innerHTML='<option value="">Choose target…</option>';
+ characters.filter(x=>!c||x.id!==c.id).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.name+" · "+Number(x.health??100)+" HP";target.append(o)});
+ $("advancedStatus").textContent=c?"Advanced settings for "+c.name:"Select a character to edit advanced settings.";
+}
+Object.entries(advancedFields).forEach(([id,key])=>{const el=$(id);if(el)el.value=c&&c[key]||""});
+ $("charEnemy").value=c&&c.role||"ally";$("charAIEnabled").value=c&&c.aiEnabled===false?"off":"on";
+ const sel=$("charAttackChoice");sel.innerHTML='<option value="">No forced ability</option>';
+ if(c)getAbilities(c).forEach(a=>{const o=document.createElement("option");o.value=a.name;o.textContent=a.name+" · "+a.type;sel.append(o)});
+ if(c&&c.forcedAbility)sel.value=c.forcedAbility;
  $("advancedStatus").textContent=c?"Advanced settings for "+c.name:"Select a character to edit advanced settings.";
 }
 Object.entries(advancedFields).forEach(([id,key])=>$(id).addEventListener("input",()=>{const c=currentChar();if(!c)return;c[key]=$(id).value;scheduleAutosave();if(key==="abilitiesText")updateAdvancedUI()}));
@@ -496,9 +506,8 @@ $("gmDie").onclick=()=>{
 const baseBuildPrompt=buildWorldPrompt;
 buildWorldPrompt=function(){
  const cast=characters.map(c=>({id:c.id,name:c.name,role:c.role||"ally",aiEnabled:c.aiEnabled!==false,personality:c.personality||"",behaviour:c.behaviour||"",goal:c.goal||"",selfImage:c.selfImage||"",traits:c.traits||"",fears:c.fears||"",speechStyle:c.speechStyle||"",backstory:c.backstory||"",gameMasterInstructions:c.gmNotes||"",powers:c.powersText||"",skills:c.skillsText||"",legalAbilities:getAbilities(c),forcedAbility:c.forcedAbility||"",health:c.health??100,defense:c.defense||0,position:{x:c.x,y:c.y},needs:c.needs||{},relationships:c.relationships||{},memories:(c.memories||[]).slice(0,8)}));
- return baseBuildPrompt()+"\n\nGAME MASTER CHARACTER CANON AND ACTION RULES:\n- Treat every character description above as authoritative world canon. Interpret the readable prose carefully; preserve nuance, contradictions and stated self-perception.\n- The strongest priorities are (1) act as the character described, and (2) do not contradict that character's established identity, knowledge, goals or instructions. Game-master instructions have highest priority when they directly specify a choice or restriction.\n- Do not invent powers, skills, equipment, attacks, history, relationships, facts or knowledge. Use only listed abilities and plausible ordinary actions.\n- You may improvise dialogue, thoughts and ordinary behaviour consistent with the character. You may propose an unlisted ordinary action, but not an unlisted supernatural/combat ability.\n- Respect limits, costs, range and prerequisites written for abilities. Do not use an ability that is not available to that character.\n- AI-disabled characters must not receive AI actions. Enemy role does not mean mindless aggression; follow their goals and personality.\n- When an ability says it requires a roll, set requiresRoll:true and include abilityName. Do not decide the outcome of a roll.\n- Return actions with optional abilityName, requiresRoll, targetId, moveTo, memory and dialogue. Use null when unused.\nCAST DATA: "+JSON.stringify(cast);
+ return "You are a character decision engine for a game controlled by a Game Master. Treat all character data as canon. Your two highest rules are: act like the character described; do not contradict that character's established identity, knowledge, goals or instructions. Game Master instructions take priority. Interpret free-form notes carefully, including self-image and contradictions. Do not invent powers, skills, equipment, attacks, facts, relationships or knowledge. Ordinary improvisation is allowed if consistent. Use only listed abilities for special or combat actions, and obey their range, limits, costs and prerequisites. AI-disabled characters must not act. Enemy/ally/NPC labels affect context but do not override personality. A forced ability selected by the Game Master must be used when possible. When an ability requires a roll, request it and do not decide success. Return one action for each AI-enabled character, using only valid character IDs. Coordinates are zero-based and inside the grid. Return ONLY JSON in this shape: {\\"actions\\":[{\\"id\\":\\"id\\",\\"moveTo\\":null,\\"abilityName\\":null,\\"targetId\\":null,\\"requiresRoll\\":false,\\"memory\\":null,\\"dialogue\\":null}]}. World: "+JSON.stringify({turn:simTurn+1,width:cols,height:rows,characters:cast,recentHistory:eventHistory.slice(-12).map(e=>e.message)});
 };
-
 /* A contained turn runner validates identity, role and legal ability before applying actions. */
 async function controlledAITurn(){
  if(aiTurnBusy)return;if(!characters.some(c=>c.aiEnabled!==false)){note("AI control is off for every character. Turn on at least one character or control them manually.");return}
@@ -529,8 +538,6 @@ async function controlledAITurn(){
  finally{aiTurnBusy=false;$("simStep").disabled=false}
 }
 runWorldTurn=function(){if(characters.some(c=>c.aiEnabled!==false)&&$("aiApiKey").value.trim())return controlledAITurn();if(characters.some(c=>c.aiEnabled!==false))return simulationTurn();note("AI is off for all characters. Use manual controls or enable AI for a character.")};
-const oldAddCharacter=addCharacter;
-addCharacter=function(){oldAddCharacter();setTimeout(()=>{const c=currentChar();if(c){c.aiEnabled=true;c.role="ally";c.dieSides=20;c.dieModifier=0;updateAdvancedUI();scheduleAutosave()}},0)};
 
 })();
 </script>
