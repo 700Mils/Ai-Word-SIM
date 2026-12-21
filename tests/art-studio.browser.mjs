@@ -26,7 +26,7 @@ try {
   });
   assert.equal(sixtyFrameResult.count, 60, "local generator should create all 60 requested frames");
   assert.ok(sixtyFrameResult.unique > 1, "60-frame sequence should contain motion, not duplicates");
-  assert.match(sixtyFrameResult.first, /^data:image\\/png;base64,/);
+  assert.ok(sixtyFrameResult.first.startsWith("data:image/png;base64,"), "generated frames should be PNG data URLs");
 
   await page.locator("#manualNewCanvasBtn").click();
   const canvas = page.locator("#pixelCanvas");
