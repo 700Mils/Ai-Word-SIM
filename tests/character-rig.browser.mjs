@@ -28,6 +28,10 @@ try{
  const frames=await page.evaluate(()=>window.AIArtEngine.state.frames);
  assert.equal(frames.length,24);
  assert.ok(new Set(frames).size>1,"rigged animation must contain changing poses");
+ await page.locator("#frameDelay").fill("16.67");
+ await page.locator("#manualPlayBtn").click();
+ await page.waitForFunction(()=>document.querySelector("#artStatus").textContent.includes("up to 60 FPS"),{},{timeout:5000});
+ await page.locator("#manualStopBtn").click();
  assert.deepEqual(errors,[]);
  console.log("PASS: independent transparent layers, transforms and 24-frame animation.");
 }finally{await browser.close()}
