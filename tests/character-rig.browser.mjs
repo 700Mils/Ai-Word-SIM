@@ -49,8 +49,9 @@ try{
  assert.equal(await page.evaluate(()=>window.AICharacterRig.getParts()[3].name),"arm-left","layer names should be editable for motion mapping");
  await page.locator("#rigGenerateAnimation").click();
  await page.waitForFunction(()=>window.AIArtEngine?.state.frames.length===24,{},{timeout:10000});
+ const timelineBeforePivot=await page.evaluate(()=>window.AIArtEngine.state.frames.slice());
  await page.locator("#rigPivotX").fill("2");
- assert.equal(await page.evaluate(()=>window.AIArtEngine.state.frames.length),24,"editing a rig pivot must not erase the generated animation timeline");
+ assert.deepEqual(await page.evaluate(()=>window.AIArtEngine.state.frames),timelineBeforePivot,"editing a rig pivot must not overwrite or erase animation frames");
  await page.locator("#projectName").fill("Rig persistence test");
  await page.locator("#saveProjectBtn").click();
  await page.getByRole("button",{name:/Rig persistence test/}).waitFor({timeout:10000});
