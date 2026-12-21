@@ -8,7 +8,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const parts=[];
-let selected=-1,baseWidth=128,baseHeight=128;
+let selected=-1,baseWidth=128,baseHeight=128,importMode="layers";
 const status=(message,error=false)=>{const el=$("rigStatus");if(el){el.textContent=message;el.classList.toggle("error",error)}};
 const controls=["rigSelectedPart","rigPartX","rigPartY","rigPartRotation","rigPivotX","rigPivotY","rigResetPart","rigRemovePart","rigGenerateAnimation"];
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -28,6 +28,53 @@ function loadImage(file){return new Promise((resolve,reject)=>{
  };image.onerror=()=>reject(new Error("Could not decode "+file.name));image.src=String(reader.result)};
  reader.readAsDataURL(file);
 })}
+
+/* Split an RGBA sprite into disconnected opaque regions. This is useful when
+   body parts are already separated by transparent pixels; it cannot infer
+   hidden joints where an opaque drawing is physically connected. */
+async function separateTransparentComponents(file){
+ const source=await loadImage(file),image=source.image;
+ const width=image.naturalWidth,height=image.naturalHeight;
+ if(width*height>4000000)throw new Error("For automatic separation, use an image no larger than 4 megapixels.");
+ const work=document.createElement("canvas");work.width=width;work.height=height;
+ const context=work.getContext("2d",{willReadFrequently:true});context.drawImage(image,0,0);
+ const pixels=context.getImageData(0,0,width,height),data=pixels.data;
+ const visited=new Uint8Array(width*height),components=[],minimum=Math.max(4,Math.floor(width*height*0.0005));
+ const neighbours=[-1,1,-width,width];
+ for(let start=0;start<width*height;start++){
+  if(visited[start]||data[start*4+3]<24)continue;
+  const stack=[start];visited[start]=1;let minX=width,minY=height,maxX=0,maxY=0,count=0;
+  while(stack.length){
+   const index=stack.pop(),x=index%width,y=Math.floor(index/width);count++;
+   if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+   for(const offset of neighbours){
+    const next=index+offset;
+    if(next<0||next>=width*height)continue;
+    const nx=next%width,ny=Math.floor(next/width);
+    if(Math.abs(nx-x)+Math.abs(ny-y)!==1||visited[next]||data[next*4+3]<24)continue;
+    visited[next]=1;stack.push(next);
+   }
+  }
+  if(count>=minimum)components.push({minX,minY,maxX,maxY,count});
+ }
+ components.sort((a,b)=>a.minY-b.minY||a.minX-b.minX);
+ if(!components.length)throw new Error("No visible artwork was found. Use a transparent PNG or WebP.");
+ const created=[];
+ for(let index=0;index<components.length;index++){
+  const part=components[index],w=part.maxX-part.minX+1,h=part.maxY-part.minY+1;
+  const output=document.createElement("canvas");output.width=w;output.height=h;
+  const out=output.getContext("2d"),crop=context.getImageData(part.minX,part.minY,w,h);
+  out.putImageData(crop,0,0);
+  const partImage=new Image();
+  await new Promise((resolve,reject)=>{partImage.onload=resolve;partImage.onerror=()=>reject(new Error("Could not build separated layer."));partImage.src=output.toDataURL("image/png")});
+  const pivot=guessPivot("part-"+(index+1),w,h);
+  created.push({name:"part-"+String(index+1).padStart(2,"0"),image:partImage,src:partImage.src,
+   x:part.minX,y:part.minY,rotation:0,pivotX:pivot.x,pivotY:pivot.y});
+ }
+ baseWidth=width;baseHeight=height;
+ return{parts:created,componentCount:components.length};
+}
+
 function chooseCanvasSize(){const canvas=$("pixelCanvas");if(canvas&&canvas.width&&canvas.height){baseWidth=canvas.width;baseHeight=canvas.height}}
 function refreshSelect(){
  const select=$("rigSelectedPart");select.replaceChildren();
@@ -64,13 +111,22 @@ function render(phase=0,motion="idle",animate=false){
  return c;
 }
 function preview(){if(!parts.length)return;const c=render();window.AIArtEngine.loadLocalImage(c.toDataURL("image/png"));status(parts.length+" layers composed. Set each pivot at its joint, then choose a motion.");}
-$("rigImportParts").addEventListener("click",()=>$("rigPartUpload").click());
+$("rigImportParts").addEventListener("click",()=>{importMode="layers";$("rigPartUpload").click()});
+$("rigAutoSeparate").addEventListener("click",()=>{importMode="separate";$("rigPartUpload").click()});
 $("rigPartUpload").addEventListener("change",async event=>{
  const files=Array.from(event.target.files||[]).filter(file=>file.type==="image/png"||file.type==="image/webp");
- if(!files.length){status("Choose transparent PNG or WebP body-part images.",true);event.target.value="";return}
- chooseCanvasSize();status("Importing "+files.length+" transparent layer(s)…");
- try{const loaded=await Promise.all(files.map(loadImage));loaded.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview()}
- catch(error){status(error.message,true)}
+ if(!files.length){status("Choose transparent PNG or WebP artwork.",true);event.target.value="";return}
+ try{
+  if(importMode==="separate"){
+   status("Finding disconnected transparent regions…");
+   const result=await separateTransparentComponents(files[0]);
+   result.parts.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview();
+   status("Separated "+result.componentCount+" disconnected regions into editable layers. Set the joint pivots manually; touching body parts remain one region.");
+  }else{
+   chooseCanvasSize();status("Importing "+files.length+" transparent layer(s)…");
+   const loaded=await Promise.all(files.map(loadImage));loaded.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview();
+  }
+ }catch(error){status(error.message,true)}
  event.target.value="";
 });
 $("rigSelectedPart").addEventListener("change",event=>{selected=Number(event.target.value);showSelected()});
