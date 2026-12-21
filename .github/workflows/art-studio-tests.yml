@@ -11,6 +11,7 @@ on:
       - "requirements-ai-generator.txt"
       - "start-ai-generator.bat"
       - "tests/lilipixel-model.test.py"
+      - "tests/lilipixel-ui.browser.mjs"
       - "index.html"
       - "vendor/**"
       - "tests/art-studio.browser.mjs"
