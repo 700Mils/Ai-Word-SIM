@@ -36,6 +36,14 @@ function scheduleAutosave(){
   catch(error){status("Autosave failed: "+(error.message||"browser storage unavailable."),true)}
  },650);
 }
+async function startNewProject(){
+ stopManualPlayback();currentProjectId=null;state.frames=[];state.frameIndex=0;state.imageUrl="";
+ const canvas=$("pixelCanvas");if(canvas){canvas.hidden=true;canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height)}
+ const image=$("resultImage");if(image){image.hidden=true;image.removeAttribute("src")}
+ $("resultEmpty").hidden=false;$("frameStrip").innerHTML="";$("projectName").value="Untitled project";$("localPixelPrompt").value="";
+ try{const db=await projectDb();await new Promise((resolve,reject)=>{const tx=db.transaction("projects","readwrite");tx.objectStore("projects").delete("autosave-recovery");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(error){status("New project started, but recovery cleanup failed: "+error.message,true);return}
+ status("New project started. Your saved projects remain in the library.");
+}
 async function saveProject(){
  try{
   currentProjectId=currentProjectId||("project-"+Date.now()+"-"+Math.random().toString(36).slice(2,7));
@@ -107,7 +115,7 @@ function initPixelTools(){
  $("manualPlayBtn").onclick=toggleManualPlayback;$("manualStopBtn")&&($("manualStopBtn").onclick=stopManualPlayback);$("onionSkinToggle")&&($("onionSkinToggle").onclick=()=>{state.onionSkin=!state.onionSkin;$("onionSkinToggle").textContent="◎ Onion skin: "+(state.onionSkin?"on":"off");$("onionSkinToggle").setAttribute("aria-pressed",String(state.onionSkin));updateOnionSkin()});
 }
 
-async function init(){$("exportPngBtn").onclick=exportPng;$("exportSheetBtn").onclick=exportSheet;$("exportGifBtn").onclick=exportGif;$("saveProjectBtn").onclick=saveProject;$("refreshProjectsBtn").onclick=loadProjects;$("projectName").value=state.projectName;initPixelTools();await loadProjects();const recovered=await restoreRecovery();if(!recovered)status("Ready. Local generation, drawing, animation and exports do not use paid APIs.");}
+async function init(){$("exportPngBtn").onclick=exportPng;$("exportSheetBtn").onclick=exportSheet;$("exportGifBtn").onclick=exportGif;$("newProjectBtn").onclick=startNewProject;$("saveProjectBtn").onclick=saveProject;$("refreshProjectsBtn").onclick=loadProjects;$("projectName").value=state.projectName;initPixelTools();await loadProjects();const recovered=await restoreRecovery();if(!recovered)status("Ready. Local generation, drawing, animation and exports do not use paid APIs.");}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-window.AIArtEngine={state,exportSheet,exportGif,setLibraryUser(userId){libraryUserId=String(userId||"guest").slice(0,120);currentProjectId=null;return loadProjects().then(restoreRecovery)},loadLocalImage(url){showImage(url);state.frames=[url];state.frameIndex=0;renderFrames()},loadLocalFrames(frames){state.frames=frames.slice();state.frameIndex=0;showImage(state.frames[0]);renderFrames();status("Local animation frames ready — no API credits used.")}};
+window.AIArtEngine={state,exportSheet,exportGif,setLibraryUser(userId){const next=String(userId||"guest").slice(0,120);if(next===libraryUserId)return Promise.resolve();libraryUserId=next;currentProjectId=null;state.frames=[];state.frameIndex=0;state.imageUrl="";return loadProjects().then(restoreRecovery)},loadLocalImage(url){showImage(url);state.frames=[url];state.frameIndex=0;renderFrames()},loadLocalFrames(frames){state.frames=frames.slice();state.frameIndex=0;showImage(state.frames[0]);renderFrames();status("Local animation frames ready — no API credits used.")}};
 })();
