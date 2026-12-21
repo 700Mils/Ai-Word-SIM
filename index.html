@@ -920,7 +920,17 @@ async function battleFellowTurn(){
 }
 $("battleFellowTurn").onclick=battleFellowTurn;
 
-$("openArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.add("open");document.body.style.overflow="hidden"};
+$("openArtStudioBtn").onclick=()=>{
+ $("artStudioOverlay").classList.add("open");document.body.style.overflow="hidden";
+ const frame=$("artStudioFrame");
+ const sendContext=()=>frame.contentWindow.postMessage({
+  type:"AI_ART_STUDIO_CONTEXT",
+  selectedId:selected||"",
+  characters:characters.map(character=>({id:character.id,name:character.name||"Unnamed character"}))
+ },location.origin);
+ if(frame.contentDocument?.readyState==="complete")sendContext();
+ else frame.addEventListener("load",sendContext,{once:true});
+};
 document.addEventListener("DOMContentLoaded",()=>{$("closeArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("artStudioOverlay").classList.contains("open")){$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
 
@@ -933,7 +943,7 @@ window.addEventListener("message",event=>{
  const data=event.data;
  if(!data||data.type!=="AI_ART_STUDIO_ASSET"||typeof data.image!=="string"||!data.image.startsWith("data:image/"))return;
  const frames=Array.isArray(data.frames)?data.frames.filter(x=>typeof x==="string"&&x.startsWith("data:image/")):[];
- let c=currentChar();
+ let c=data.targetId==="new"?null:(data.targetId&&data.targetId!=="selected"?characters.find(character=>character.id===data.targetId):currentChar());
  if(!c){
   const occupied=new Set(characters.map(x=>x.x+","+x.y));let x=Math.floor(cols/2),y=Math.floor(rows/2);
   if(occupied.has(x+","+y)){let found=false;for(let yy=0;yy<rows&&!found;yy++)for(let xx=0;xx<cols&&!found;xx++)if(!occupied.has(xx+","+yy)){x=xx;y=yy;found=true}}
