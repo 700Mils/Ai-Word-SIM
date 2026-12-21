@@ -32,14 +32,31 @@ Search for the exact numbered banner in `index.html` (Ctrl+F).
 
 ## AI Art Studio
 
-The **AI Art Studio** button in the simulator opens `ai-art-studio.html` in an iframe overlay. The same page is also available directly as a standalone app. Both use the one shared `ai-art-engine.js` file; there are not two separate copies of the generator. It supports image generation, image-to-image editing, pencil/eraser/move/fill/eyedropper/line/rectangle tools, adjustable pixel dimensions, undo/redo, multi-frame AI animation generation, PNG export, GIF export, spritesheet export, and IndexedDB project storage. Image API requests require a user-provided OpenAI API key and may incur separate API charges.
+The **AI Art Studio** button in the simulator opens `ai-art-studio.html` in an iframe overlay. The same page is also available directly as a standalone app. Both use the shared `ai-art-engine.js` and `ai-character-rig.js` files.
+
+The Studio has three different kinds of functionality that should not be confused:
+
+- **Local neural image model:** the optional Tessera model runs in a browser worker after downloading and caching its weights. It generates four 16×16 pixel-art variations. It is a small third-party model, not a detailed general-purpose image generator or image-to-image editor. Its published model licence is CC BY-NC 4.0 (non-commercial).
+- **Procedural placeholder generator and basic motion:** `local-pixel-ai.js` creates prompt-influenced placeholder sprites and simple motion frames. This is deterministic procedural code, not a trained generative model.
+- **Manual editor:** drawing, image import/editing, frame-by-frame animation, PNG/GIF/spritesheet export, and IndexedDB project storage work locally without a generation API, API key, subscription, or credits.
+
+The Studio does not call OpenAI, Replicate, Stability, Runway, or another paid image-generation API. The optional Tessera model runtime and weights are downloaded from its public model host.
+
+## Character rig and animation
+
+Open `ai-art-studio.html` and use **Character rig · Independent transparent layers**.
+
+- Import transparent PNG/WebP body-part layers, then set each layer's position, rotation, and joint pivot independently.
+- **Auto-separate transparent PNG** finds disconnected opaque pixel regions in one transparent image and turns those regions into layers. It cannot separate touching limbs or infer hidden joints in a flattened connected drawing.
+- Rename layers with names such as `head`, `torso`, `arm-left`, and `leg-right`; the current motion presets use those names to decide which parts move.
+- Idle, walk, run, jump, wave, and dance presets render editable PNG frames into the shared timeline. The current rig motion is deterministic pivot-based animation, not AI image-to-video or automatic skeleton inference.
+- Rig previews do not overwrite an existing animation timeline while a layer's position, name, or pivot is being edited.
 
 ## Manual drawing and animation (no AI required)
 
-Open `ai-art-studio.html` and use **Manual drawing & animation editor**. Create a blank canvas or import a PNG/JPG/WebP or other browser-supported image, then edit it with the pencil, eraser, bucket fill, eyedropper, line, rectangle, or drag the whole drawing with **Move drawing**. Set a pixel width and height to resize all frames with nearest-neighbour scaling, and use undo/redo while editing. Use blank/duplicate/delete frame controls and the timeline preview to create frame-by-frame animation. The same PNG, GIF, and spritesheet export actions work with manually created frames. The manual tools do not call the image API and do not need an API key.
+Open **Manual drawing & animation editor**. Create a blank canvas or import a PNG/JPG/WebP or other browser-supported image, then edit it with pencil, eraser, bucket fill, eyedropper, line, rectangle, ellipse, or move drawing. Set pixel dimensions to resize all frames with nearest-neighbour scaling, and use undo/redo while editing. Blank/duplicate/delete frame controls and onion skin support frame-by-frame animation. PNG, GIF, and spritesheet export work with manually created frames. The preview targets 60 FPS on a 60 Hz display when the device can keep up; this is not a guarantee of 60 FPS on every computer. GIF timing is limited to 50 FPS by the format's 10 ms delay units.
 
 When embedded in the simulator, **Send to simulator** sends the current edited sprite and animation frames to the selected character. If no character is selected, the simulator creates one from the project name. The message bridge is near the end of the main script in `index.html`, labelled `AI ART STUDIO → SIMULATOR`.
-
 ## Styling and page layout
 
 The `<style>` block near the top of `index.html` controls the visual design and responsive layout. The page markup follows it, then the main `<script>` block contains the application logic.
