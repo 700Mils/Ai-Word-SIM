@@ -31,7 +31,7 @@ Search for the exact numbered banner in `index.html` (Ctrl+F).
 
 ## AI Art Studio
 
-The **AI Art Studio** button in the simulator opens `ai-art-studio.html` in an iframe overlay. The same page is also available directly as a standalone app. Both use the one shared `ai-art-engine.js` file; there are not two separate copies of the generator. It supports image generation, image-to-image editing, pixel brush/eraser edits, multi-frame animation generation, PNG export, GIF export, spritesheet export, and IndexedDB project storage. Image API requests require a user-provided OpenAI API key and may incur separate API charges.
+The **AI Art Studio** button in the simulator opens `ai-art-studio.html` in an iframe overlay. The same page is also available directly as a standalone app. Both use the one shared `ai-art-engine.js` file; there are not two separate copies of the generator. It supports image generation, image-to-image editing, pixel pencil, eraser, fill, eyedropper, line, and rectangle tools; adjustable canvas dimensions; manual and AI-generated animation frames; PNG, GIF, and spritesheet export; and IndexedDB project storage. The embedded studio can send a 96-pixel game sprite and its animation frames back to the selected simulator character (or create a new character). Image API requests require a user-provided OpenAI API key and may incur separate API charges.
 
 ## Styling and page layout
 
