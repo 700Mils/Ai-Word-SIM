@@ -43,7 +43,7 @@ try {
   const sheetDownload = page.waitForEvent("download", { timeout: 15000 });
   await page.locator("#exportSheetBtn").click();
   const sheet = await sheetDownload;
-  assert.match(sheet.suggestedFilename(), /spritesheet\\.png$/);
+  assert.match(sheet.suggestedFilename(), /spritesheet\.png$/);
 
   const gifDownload = page.waitForEvent("download", { timeout: 30000 });
   await page.locator("#exportGifBtn").click();
