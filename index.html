@@ -115,6 +115,8 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 <label for="accountEmail">Email</label><input id="accountEmail" type="email" autocomplete="email" placeholder="you@example.com">
 <label for="accountPassword">Password</label><input id="accountPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters">
 <div class="two" style="margin-top:9px"><button id="signInBtn">Sign in</button><button id="signUpBtn" class="primary">Create account</button></div>
+<button id="resendConfirmationBtn" style="width:100%;margin-top:8px">Resend confirmation email</button>
+<p class="hint">If you do not receive the email, check Spam/Junk. The default email service may be delayed or rate-limited.</p>
 <button id="signOutBtn" style="width:100%;margin-top:8px;display:none">Sign out</button>
 <div id="cloudControls" style="display:none">
 <div class="two" style="margin-top:12px"><button id="cloudSaveBtn" class="primary">Save to cloud</button><button id="cloudRefreshBtn">Refresh cloud saves</button></div>
@@ -444,13 +446,28 @@ async function initAccountSystem(){
 }
 $("signUpBtn").onclick=async()=>{
  const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
+ if(!cloudClient){accountStatus("Account service is not ready. Refresh the page and try again.");return}
  if(!email||password.length<8){accountStatus("Enter a valid email and a password of at least 8 characters.");return}
  $("signUpBtn").disabled=true;
- const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:AUTH_CONFIRM_REDIRECT}});
- $("signUpBtn").disabled=false;
- if(error){accountStatus("Account creation failed: "+error.message);return}
- if(data.session){cloudUser=data.user;updateAccountUI();refreshCloudWorlds()}
- else accountStatus("Account created. Check your email and open the confirmation link. It should return you to the simulator.");
+ try{
+  const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:AUTH_CONFIRM_REDIRECT}});
+  if(error)throw error;
+  if(data.session){cloudUser=data.user;updateAccountUI();await refreshCloudWorlds()}
+  else accountStatus("Signup request accepted by Supabase. If this email already has an account, use Resend confirmation email below. Check Spam/Junk too; the default email sender can be delayed or rate-limited.");
+ }catch(e){accountStatus("Account creation failed: "+(e.message||"Network error. Check your connection and try again."))}
+ finally{$("signUpBtn").disabled=false}
+};
+$("resendConfirmationBtn").onclick=async()=>{
+ const email=$("accountEmail").value.trim();
+ if(!cloudClient){accountStatus("Account service is not ready. Refresh the page and try again.");return}
+ if(!email){accountStatus("Enter the email address you used to create the account first.");$("accountEmail").focus();return}
+ const button=$("resendConfirmationBtn");button.disabled=true;
+ try{
+  const {error}=await cloudClient.auth.resend({type:"signup",email,options:{emailRedirectTo:AUTH_CONFIRM_REDIRECT}});
+  if(error)throw error;
+  accountStatus("Supabase accepted the confirmation resend request. Check Inbox and Spam/Junk. If nothing arrives, the project's email provider or sending limit needs attention.");
+ }catch(e){accountStatus("Could not resend confirmation: "+(e.message||"Network error. Try again later."))}
+ finally{button.disabled=false}
 };
 $("signInBtn").onclick=async()=>{
  const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
