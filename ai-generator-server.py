@@ -12,6 +12,7 @@ MODEL_ID = "Pinkstack/LiliPixel-V1-190M"
 CUSTOM_PIPELINE_REVISION = "ccfd954bfb89321d3e2d3c6fb62eb7296ea3bd78"
 MODEL = None
 MODEL_LOCK = threading.Lock()
+GENERATION_LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
 STATE: dict[str, Any] = {"ready": False, "loading": False, "generating": False,
     "message": "Model not loaded. First generation downloads the model and text encoder.", "progress": 0}
@@ -63,27 +64,28 @@ def generate_sprites(prompt, resolution=32, count=4, seed=1, steps=None, guidanc
 
     pipe, torch = load_model(), TORCH
     results = []
-    update_state(generating=True, message=f"Generating {count} AI variations locally…", progress=0)
-    try:
-        for index in range(count):
+    with GENERATION_LOCK:
+        update_state(generating=True, message=f"Generating {count} AI variations locally…", progress=0)
+        try:
+            for index in range(count):
             update_state(message=f"Generating AI variation {index + 1} of {count}…", progress=round(index / count * 100))
-            generator = torch.Generator(device="cpu").manual_seed(seed + index)
-            with torch.inference_mode():
-                output = pipe(prompt=text_prompt, height=resolution, width=resolution,
-                    num_inference_steps=steps, guidance_scale=guidance, generator=generator)
-            image = output.images[0].convert("RGBA")
-            if resolution < 64:
-                alpha = image.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
-                image.putalpha(alpha)
-            buffer = io.BytesIO()
-            image.save(buffer, format="PNG", optimize=True)
-            results.append({"png": base64.b64encode(buffer.getvalue()).decode("ascii"),
-                "width": resolution, "height": resolution, "seed": seed + index})
-        update_state(generating=False, progress=100, message=f"Finished {len(results)} new AI sprites.")
-        return results
-    except Exception:
-        update_state(generating=False, message="Generation failed. See the error shown in the app.")
-        raise
+                generator = torch.Generator(device="cpu").manual_seed(seed + index)
+                with torch.inference_mode():
+                    output = pipe(prompt=text_prompt, height=resolution, width=resolution,
+                        num_inference_steps=steps, guidance_scale=guidance, generator=generator)
+                image = output.images[0].convert("RGBA")
+                if resolution < 64:
+                    alpha = image.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
+                    image.putalpha(alpha)
+                buffer = io.BytesIO()
+                image.save(buffer, format="PNG", optimize=True)
+                results.append({"png": base64.b64encode(buffer.getvalue()).decode("ascii"),
+                    "width": resolution, "height": resolution, "seed": seed + index})
+            update_state(generating=False, progress=100, message=f"Finished {len(results)} new AI sprites.")
+            return results
+        except Exception:
+            update_state(generating=False, message="Generation failed. See the error shown in the app.")
+            raise
 
 class Handler(SimpleHTTPRequestHandler):
     server_version = "AIWorldLocalGenerator/1.0"
