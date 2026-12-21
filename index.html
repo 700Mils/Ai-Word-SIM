@@ -545,6 +545,7 @@ async function controlledAITurn(){
    if(typeof a.memory==="string"&&a.memory.trim())recordEvent(c.name+": "+a.memory.trim().slice(0,220),[c.id]);
    if(typeof a.dialogue==="string"&&a.dialogue.trim())showSubtitle({speaker:c.id,text:a.dialogue.trim().slice(0,900)});
   }
+  characters.filter(c=>c.aiEnabled===false).forEach(c=>{c.needs=c.needs||{energy:100,social:50,hunger:0};c.needs.energy=Math.max(0,Number(c.needs.energy??100)-1);c.needs.hunger=Math.min(100,Number(c.needs.hunger||0)+2);if(c.needs.energy<15){c.needs.energy=Math.min(100,c.needs.energy+20);recordEvent(c.name+" rested while under Game Master control.",[c.id]);return}const dirs=[[1,0],[-1,0],[0,1],[0,-1],[0,0]],d=dirs[Math.floor(Math.random()*dirs.length)];c.x=Math.max(0,Math.min(cols-1,c.x+d[0]));c.y=Math.max(0,Math.min(rows-1,c.y+d[1]));if(d[0]||d[1])recordEvent(c.name+" moved under built-in simulation (AI disabled).",[c.id])});
   render();renderCharacterSocial();renderWorldHistory();renderNeeds();scheduleAutosave();updateAIStatus("AI active · Turn "+simTurn,"connected");
  }catch(e){updateAIStatus("AI error · "+e.message,"error");note("AI turn failed: "+e.message+". No AI actions were applied.");}
  finally{aiTurnBusy=false;$("simStep").disabled=false}
