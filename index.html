@@ -773,12 +773,69 @@ $("battleWait").onclick=()=>{battleLog("The enemy and Fellowship watch each othe
 $("battleSayBtn").onclick=()=>{const c=characters.find(x=>x.id===$("battleSpeakerSelect").value),line=$("battleSayInput").value.trim();if(!c||!line)return;battleSay(c,line);$("battleSayInput").value="";$("battleTalkControls").style.display="none"};
 $("battleNext").onclick=()=>{const h=battle.lines;if(h.length){battle.lineIndex=(battle.lineIndex+1)%h.length;const line=h[battle.lineIndex];$("battleSpeaker").textContent="BATTLE LOG";$("battleText").textContent=line}};
 function battleRoll(c){const sides=Math.max(2,Math.min(100,Number(c.dieSides||20))),face=1+Math.floor(Math.random()*sides),mod=Number(c.dieModifier||0);return {face,mod,total:face+mod,sides}}
-function battleApply(c,a,target,roll){const desc=(a.description||"").toLowerCase(),name=(a.name||"").toLowerCase(),kind=(a.type||"").toLowerCase();const passive=/passive|always|aura|regenerat|resist|immune|enhanced senses/i.test(kind+" "+desc+" "+name);if(passive){battleSay(c,a.name+" is passive and remains active.");return}if(!target){battleSay(c,c.name+" uses "+a.name+".");return}const raw=String(c.abilitiesText||"").split("\n").find(x=>x.trim().split("|")[0].trim()===a.name)||"",parts=raw.split("|").map(x=>x.trim());let damage=Number(parts[4]);if(!Number.isFinite(damage)||parts[4]===""){const m=(desc+" "+name).match(/(\d+)\s*(?:damage|hp)/i);damage=m?Number(m[1]):(/attack|strike|blast|slash|fire|hit|punch|beam|bite/i.test(kind+" "+name+" "+desc)?10:0)}damage=Math.max(0,Math.min(999,damage));if(/heal|restore|regenerat/i.test(name+" "+desc)){const amount=damage||10;target.health=Math.min(Number(target.maxHealth||100),Number(target.health??100)+amount);battleSay(c,c.name+" uses "+a.name+"! "+target.name+" recovers "+amount+" HP.");}else if(/attack|offen|damage|physical|mental/i.test(kind+" "+desc+" "+name)||damage>0){const dealt=Math.max(0,damage-Number(target.defense||0));target.health=Math.max(0,Number(target.health??100)-dealt);battleSay(c,c.name+" uses "+a.name+"! "+target.name+" takes "+dealt+" damage.");}else battleSay(c,c.name+" uses "+a.name+" on "+target.name+".");}
+function battleApply(c,a,target,roll){
+ const desc=(a.description||"").toLowerCase(),name=(a.name||"").toLowerCase(),kind=(a.type||"").toLowerCase();
+ const passive=/passive|always|aura|regenerat|resist|immune|enhanced senses/i.test(kind+" "+desc+" "+name);
+ if(passive){battleSay(c,a.name+" is passive and is not a selectable battle action.");return false}
+ c.needs=c.needs||{energy:100,social:50,hunger:0};
+ const cost=Math.max(0,Number(a.cost||0));
+ if(Number(c.needs.energy??100)<cost){battleSay(c,c.name+" cannot use "+a.name+": not enough energy.");return false}
+ if(target&&Number.isFinite(Number(a.range))&&Number(a.range)<999&&distance(c,target)>Number(a.range)){battleSay(c,c.name+" cannot use "+a.name+": "+target.name+" is outside its range.");return false}
+ c.needs.energy=Math.max(0,Number(c.needs.energy??100)-cost);
+ if(!target){battleSay(c,c.name+" uses "+a.name+".");return true}
+ const raw=String(a.raw||String(c.abilitiesText||"").split("\n").find(x=>x.trim().split("|")[0].trim()===a.name)||"");
+ const parts=raw.split("|").map(x=>x.trim());
+ let damage=Number(a.damage);
+ if(!Number.isFinite(damage)||damage<0)damage=Number(parts[4]);
+ if(!Number.isFinite(damage)||parts[4]==="")damage=null;
+ if(damage===null){const m=(desc+" "+name).match(/(?:deal|inflict|causes?)\s*(\d+)\s*(?:points? of )?damage|(\d+)\s*(?:damage|hp)\b/i);damage=m?Number(m[1]||m[2]):(/attack|strike|blast|slash|fire|hit|punch|beam|bite/i.test(kind+" "+name+" "+desc)?10:0)}
+ damage=Math.max(0,Math.min(999,damage));
+ if(/heal|restore|regenerat/i.test(name+" "+desc)){
+  const amount=damage||10;target.health=Math.min(Number(target.maxHealth||100),Number(target.health??100)+amount);
+  battleSay(c,c.name+" uses "+a.name+"! "+target.name+" recovers "+amount+" HP.");
+ }else if(/attack|offen|damage|physical|mental/i.test(kind+" "+desc+" "+name)||damage>0){
+  const dealt=Math.max(0,damage-Number(target.defense||0));target.health=Math.max(0,Number(target.health??100)-dealt);
+  battleSay(c,c.name+" uses "+a.name+"! "+target.name+" takes "+dealt+" damage.");
+ }else battleSay(c,c.name+" uses "+a.name+" on "+target.name+".");
+ return true;
+}
 $("battleEnemyDie").onclick=()=>{const e=characters.find(c=>c.id===battle.enemyId&&Number(c.health??100)>0);if(!e)return battleLog("No living enemy to roll for.");const r=battleRoll(e);battle.pendingEnemyRoll=r;battle.lastEnemyRoll=e.name+" rolled d"+r.sides+": "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();battleLog(battle.lastEnemyRoll+" (Game Master roll). Choose an ability and target.");$("battleEnemyDie").classList.add("roll-pending");setTimeout(()=>$("battleEnemyDie").classList.remove("roll-pending"),450)};
-$("battleDoAttack").onclick=()=>{const e=characters.find(c=>c.id===battle.enemyId),a=e&&getAbilities(e).find(x=>x.name===$("battleAbility").value),t=characters.find(c=>c.id===$("battleTarget").value);if(!e||!a||!t)return battleLog("Choose an enemy ability and a Fellowship target.");const r=battle.pendingEnemyRoll;if(!r){battleLog("Roll the enemy die in the top-left corner first.");return}battle.pendingEnemyRoll=null;battle.lastEnemyRoll=e.name+" · d"+r.sides+" → "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();const dc=Number($("diceDC")?.value||10);if(r.total<dc){battleLog(e.name+" tries "+a.name+", but the roll "+r.total+" misses the DC "+dc+".");}else{battleApply(e,a,t,r);if(a.requiresRoll)battleLog(e.name+" rolled "+r.total+" and succeeds with "+a.name+".");}battleRefresh();render();scheduleAutosave();if(!battleTeams().fellows.length)battleLog("The enemy side wins!");};
-async function battleFellowTurn(){if(battle.busy)return;const t=battleTeams();if(!t.fellows.length||!t.enemies.length)return battleLog("The battle is over.");battle.busy=true;$("battleFellowTurn").disabled=true;try{let actions=[];if($("aiApiKey").value.trim()){const prompt="You control the Fellowship in a turn-based battle. Stay true to each character's personality, relationships, goals and instructions. Characters may speak naturally, mock enemies, argue, joke, encourage each other, or react. Select only listed abilities; do not invent abilities. Pick a living enemy target. Return ONLY JSON {actions:[{id,abilityName,targetId,dialogue}]} . Fellowship: "+JSON.stringify(t.fellows.map(c=>({id:c.id,name:c.name,personality:c.personality,behaviour:c.behaviour,goal:c.goal,speechStyle:c.speechStyle,gmNotes:c.gmNotes,abilities:getAbilities(c),health:c.health,relationships:c.relationships})))+" Enemies: "+JSON.stringify(t.enemies.map(c=>({id:c.id,name:c.name,health:c.health,abilities:getAbilities(c)})))+" Recent battle log: "+JSON.stringify(battle.lines.slice(-8));const raw=await requestAI(prompt);const obj=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));actions=Array.isArray(obj.actions)?obj.actions:[]}else{actions=t.fellows.map(c=>({id:c.id,abilityName:(getAbilities(c).find(a=>!/passive/i.test(a.type+" "+a.description))||{}).name,targetId:t.enemies[0].id,dialogue:Math.random()<.5?["Stay behind me!","Is that supposed to scare us?","I've got this.","Keep your guard up!"][Math.floor(Math.random()*4)]:null}))}
-for(const c of t.fellows){const a=actions.find(x=>x.id===c.id);if(!a)continue;if(a.dialogue)battleSay(c,a.dialogue);const ability=getAbilities(c).find(x=>x.name.toLowerCase()===String(a.abilityName||"").toLowerCase());const target=t.enemies.find(x=>x.id===a.targetId)||t.enemies[0];if(ability){const r=battleRoll(c);battle.lastFellowRoll=c.name+" · d"+r.sides+" → "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();const dc=Number($("diceDC")?.value||10);if(ability.requiresRoll&&r.total<dc){battleSay(c,c.name+" fails to land "+ability.name+" (roll "+r.total+", DC "+dc+").")}else battleApply(c,ability,target,r)}else if(!a.dialogue)battleSay(c,"I need a better opening.");}
-battle.turn++;battleRefresh();render();scheduleAutosave();if(!battleTeams().enemies.length)battleLog("The Fellowship wins!");else if(!battleTeams().fellows.length)battleLog("The enemy side wins!");else battleLog("The Fellowship's turn is complete.");}catch(err){battleLog("Fellowship turn error: "+err.message+". Check the AI connection or try again.");}finally{battle.busy=false;$("battleFellowTurn").disabled=false;battleRefresh()}}
+$("battleDoAttack").onclick=()=>{const e=characters.find(c=>c.id===battle.enemyId),a=e&&getAbilities(e).find(x=>x.name===$("battleAbility").value),t=characters.find(c=>c.id===$("battleTarget").value);if(!e||Number(e.health??100)<=0||!a||!t||Number(t.health??100)<=0)return battleLog("Choose a living enemy, ability and Fellowship target.");const r=battle.pendingEnemyRoll;if(!r){battleLog("Roll the enemy die in the top-left corner first.");return}battle.pendingEnemyRoll=null;battle.lastEnemyRoll=e.name+" · d"+r.sides+" → "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();const dc=Number($("diceDC")?.value||10);if(a.requiresRoll&&r.total<dc){battleLog(e.name+" tries "+a.name+", but the roll "+r.total+" misses the DC "+dc+".");}else{battleApply(e,a,t,r);if(a.requiresRoll)battleLog(e.name+" rolled "+r.total+" and succeeds with "+a.name+".");}battleRefresh();render();scheduleAutosave();if(!battleTeams().fellows.length)battleLog("The enemy side wins!");};
+async function battleFellowTurn(){
+ if(battle.busy)return;
+ const t=battleTeams(),aiFellows=t.fellows.filter(c=>c.aiEnabled!==false);
+ if(!t.fellows.length||!t.enemies.length)return battleLog("The battle is over.");
+ if(!aiFellows.length)return battleLog("Fellowship AI is switched off for every living member. Turn AI on in character controls to let them act.");
+ battle.busy=true;$("battleFellowTurn").disabled=true;
+ try{
+  let actions=[];
+  if($("aiApiKey").value.trim()){
+   const prompt="You control only the AI-enabled Fellowship members in a turn-based battle. Stay true to each character's personality, self-image, traits, fears, speech style, backstory, goals, GM instructions and relationships. Characters may speak naturally, mock enemies, argue, joke, encourage each other, or react. Select only listed non-passive abilities; do not invent abilities. Respect ability range and energy cost. Pick a living enemy target. Return ONLY JSON {actions:[{id,abilityName,targetId,dialogue}]}. Fellowship: "+JSON.stringify(aiFellows.map(c=>({id:c.id,name:c.name,personality:c.personality,behaviour:c.behaviour,goal:c.goal,selfImage:c.selfImage,traits:c.traits,fears:c.fears,speechStyle:c.speechStyle,backstory:c.backstory,gmNotes:c.gmNotes,abilities:getAbilities(c).filter(a=>!/passive|always active|aura/i.test(a.type+" "+a.description)),health:c.health,energy:c.needs?.energy,relationships:c.relationships})))+" Enemies: "+JSON.stringify(t.enemies.map(c=>({id:c.id,name:c.name,health:c.health,abilities:getAbilities(c).filter(a=>!/passive|always active|aura/i.test(a.type+" "+a.description))})))+" Recent battle log: "+JSON.stringify(battle.lines.slice(-8));
+   const raw=await requestAI(prompt),obj=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+   actions=Array.isArray(obj.actions)?obj.actions:[];
+  }else{
+   actions=aiFellows.map(c=>({id:c.id,abilityName:(getAbilities(c).find(a=>!/passive|always active|aura/i.test(a.type+" "+a.description))||{}).name,targetId:t.enemies[0].id,dialogue:Math.random()<.5?["Stay behind me!","Is that supposed to scare us?","I've got this.","Keep your guard up!"][Math.floor(Math.random()*4)]:null}));
+  }
+  for(const c of aiFellows){
+   if(Number(c.health??100)<=0)continue;
+   const a=actions.find(x=>x.id===c.id);if(!a)continue;
+   if(a.dialogue)battleSay(c,a.dialogue);
+   const ability=getAbilities(c).find(x=>x.name.toLowerCase()===String(a.abilityName||"").toLowerCase()&&!/passive|always active|aura/i.test(x.type+" "+x.description));
+   const target=t.enemies.find(x=>x.id===a.targetId&&Number(x.health??100)>0)||t.enemies.find(x=>Number(x.health??100)>0);
+   if(ability&&target){
+    const r=battleRoll(c);battle.lastFellowRoll=c.name+" · d"+r.sides+" → "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();
+    const dc=Number($("diceDC")?.value||10);
+    if(ability.requiresRoll&&r.total<dc)battleSay(c,c.name+" fails to land "+ability.name+" (roll "+r.total+", DC "+dc+").");
+    else battleApply(c,ability,target,r);
+   }else if(!a.dialogue)battleSay(c,"I need a better opening.");
+  }
+  battle.turn++;battleRefresh();render();scheduleAutosave();
+  if(!battleTeams().enemies.length)battleLog("The Fellowship wins!");
+  else if(!battleTeams().fellows.length)battleLog("The enemy side wins!");
+  else battleLog("The Fellowship's turn is complete.");
+ }catch(err){battleLog("Fellowship turn error: "+err.message+". Check the AI connection or try again.");}
+ finally{battle.busy=false;$("battleFellowTurn").disabled=false;battleRefresh()}
+}
 $("battleFellowTurn").onclick=battleFellowTurn;
 
 })();
