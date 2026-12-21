@@ -7,7 +7,7 @@ const pageErrors = [];
 const paidApiRequests = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 page.on("request", request => {
-  if (/api\\.openai\\.com|replicate\\.com|stability\\.ai|runwayml\\.com/i.test(request.url())) paidApiRequests.push(request.url());
+  if (/api\.openai\.com|replicate\.com|stability\.ai|runwayml\.com/i.test(request.url())) paidApiRequests.push(request.url());
 });
 try {
   await page.goto("http://127.0.0.1:4173/ai-art-studio.html", { waitUntil: "domcontentloaded", timeout: 45000 });
