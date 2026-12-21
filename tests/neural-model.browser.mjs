@@ -1,0 +1,31 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+const page = await browser.newPage();
+const pageErrors = [];
+page.on("pageerror", error => pageErrors.push(error.message));
+try {
+  await page.goto("http://127.0.0.1:4173/ai-art-studio.html", { waitUntil: "domcontentloaded", timeout: 45000 });
+  await page.locator("#neuralModelStatus").waitFor();
+  await page.waitForFunction(() => window.TesseraModelModuleLoaded === true, null, { timeout: 20000 });
+  await page.locator("#loadNeuralModelBtn").click();
+  await page.waitForFunction(() => {
+    const text = document.querySelector("#neuralModelStatus")?.textContent || "";
+    return /Neural model ready|Could not load the model|Local model worker failed/.test(text);
+  }, null, { timeout: 240000 });
+  const modelLoadStatus = await page.locator("#neuralModelStatus").textContent();
+  assert.match(modelLoadStatus, /Neural model ready/, "neural runtime failed to load: " + modelLoadStatus);
+  await page.locator("#generateNeuralModelBtn").click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#neuralModelStatus")?.textContent || "";
+    return /Created 4 neural-model variations|Generation failed:/.test(status);
+  }, null, { timeout: 300000 });
+  const generationStatus = await page.locator("#neuralModelStatus").textContent();
+  assert.match(generationStatus, /Created 4 neural-model variations/, "neural generation failed: " + generationStatus);
+  assert.equal(await page.locator("#neuralModelVariations button").count(), 4, "neural model should return four usable variations");
+  assert.deepEqual(pageErrors, [], "neural model workflow must not report uncaught JavaScript errors");
+  console.log("PASS: local Tessera neural model loaded and generated four image variations.");
+} finally {
+  await browser.close();
+}
