@@ -9,6 +9,15 @@ try {
   await page.goto("http://127.0.0.1:4173/ai-art-studio.html", { waitUntil: "domcontentloaded", timeout: 45000 });
   await page.locator("#artStatus").waitFor();
   await page.waitForFunction(() => window.TesseraModelModuleLoaded === true, { timeout: 20000 });
+
+  // Exercise the actual local neural model, not only its UI wiring.
+  await page.locator("#loadNeuralModelBtn").click();
+  await page.getByText(/Neural model ready/).waitFor({ timeout: 240000 });
+  await page.locator("#generateNeuralModelBtn").click();
+  await page.locator("#neuralModelVariations button").nth(3).waitFor({ timeout: 240000 });
+  assert.equal(await page.locator("#neuralModelVariations button").count(), 4, "neural model should return four usable variations");
+  await page.locator("#neuralModelVariations button").first().click();
+
   await page.locator("#manualNewCanvasBtn").click();
   const canvas = page.locator("#pixelCanvas");
   await canvas.waitFor({ state: "visible" });
