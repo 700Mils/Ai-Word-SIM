@@ -63,7 +63,7 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 #accountStatus[data-save="saving"]{color:#e7c87a}#accountStatus[data-save="saved"]{color:#75d6b0}#accountStatus[data-save="error"]{color:#ff9c9c}
 
 /* Pokémon-inspired Fellowship battle view */
-#openBattleBtn{background:#29465a;border-color:#6d9ab5}
+#openBattleBtn{background:#29465a;border-color:#6d9ab5}\n#openArtStudioBtn{background:#29465a;border-color:#75d6b0}\n#artStudioOverlay{position:fixed;inset:0;z-index:11000;background:#080d13f5;display:none;padding:12px}\n#artStudioOverlay.open{display:block}\n#artStudioFrame{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg)}\n.art-studio-close{position:absolute;top:18px;right:20px;z-index:2;background:#814c4c;border-color:#c99a9a}
 #battleOverlay{position:fixed;inset:0;z-index:10000;background:#080d13f5;display:none;align-items:center;justify-content:center;padding:14px}
 #battleOverlay.open{display:flex}
 .battle-shell{width:min(1100px,100%);height:min(760px,96vh);display:flex;flex-direction:column;background:#e8e5d5;color:#202a34;border:5px solid #283544;border-radius:16px;box-shadow:0 24px 90px #000b;overflow:hidden;font-family:ui-monospace,Consolas,monospace}
@@ -104,7 +104,7 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script></head>
 <body>
-<header><div class="brand"><div class="mark">W</div><div>AI World Simulator<small>World builder · prototype 0.1</small></div></div><div class="actions"><button id="openBattleBtn">⚔ Battle</button><button id="saveBtn">Save campaign</button><button id="exportBtn">Export</button></div></header>
+<header><div class="brand"><div class="mark">W</div><div>AI World Simulator<small>World builder · prototype 0.1</small></div></div><div class="actions"><button id="openArtStudioBtn">✦ AI Art Studio</button><button id="openBattleBtn">⚔ Battle</button><button id="saveBtn">Save campaign</button><button id="exportBtn">Export</button></div></header>
 <main>
 <aside class="panel">
  
@@ -705,4 +705,4 @@ $("battleFellowTurn").onclick=battleFellowTurn;
 
 })();
 </script>
-</body></html>
+<div id="artStudioOverlay" aria-modal="true" role="dialog" aria-label="AI Art Studio"><button class="art-studio-close" id="closeArtStudioBtn">Close studio ✕</button><iframe id="artStudioFrame" title="AI Art Studio" src="./ai-art-studio.html?embedded=1"></iframe></div>\n</body></html>
