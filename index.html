@@ -838,6 +838,10 @@ async function battleFellowTurn(){
 }
 $("battleFellowTurn").onclick=battleFellowTurn;
 
+$("openArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.add("open");document.body.style.overflow="hidden"};
+document.addEventListener("DOMContentLoaded",()=>{$("closeArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("artStudioOverlay").classList.contains("open")){$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
+
 })();
 </script>
 <div id="artStudioOverlay" aria-modal="true" role="dialog" aria-label="AI Art Studio"><button class="art-studio-close" id="closeArtStudioBtn">Close studio ✕</button><iframe id="artStudioFrame" title="AI Art Studio" src="./ai-art-studio.html?embedded=1"></iframe></div>\n</body></html>
