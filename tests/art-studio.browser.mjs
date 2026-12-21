@@ -124,6 +124,29 @@ try {
   const gif = await gifDownload;
   assert.match(gif.suggestedFilename(), /animation\.gif$/);
 
+  // GIF timing uses 10 ms units: a 17 ms / ~60 FPS preview target
+  // must export at 20 ms, rather than the old accidental 80 ms minimum.
+  await page.evaluate(async () => {
+    const RealGIF = window.GIF;
+    window.__gifFrameDelays = [];
+    window.GIF = class {
+      constructor() { this.handlers = {}; }
+      addFrame(_frame, options) { window.__gifFrameDelays.push(options.delay); }
+      on(name, callback) { this.handlers[name] = callback; }
+      render() {
+        this.handlers.finished?.(new Blob(["GIF89a"], { type: "image/gif" }));
+      }
+    };
+    document.querySelector("#frameDelay").value = "17";
+    await window.AIArtEngine.exportGif();
+    window.GIF = RealGIF;
+  });
+  await page.waitForFunction(() => window.__gifFrameDelays?.length > 0);
+  assert.ok(
+    (await page.evaluate(() => window.__gifFrameDelays)).every(delay => delay === 20),
+    "17 ms preview frames should export as 20 ms GIF frames (50 FPS), not 80 ms"
+  );
+
   // Verify a single still drawing can be turned into a multi-frame motion loop.
   await page.locator("#stillMotionType").selectOption("float");
   await page.locator("#stillMotionFrameCount").selectOption("6");
