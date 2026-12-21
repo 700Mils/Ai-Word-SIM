@@ -175,7 +175,7 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 <div class="section"><h2>Simulation controls</h2><p class="hint">Advance time and let characters act according to their needs, goals, personality and relationships.</p><div class="two"><button id="simStep" class="primary">▶ Advance one turn</button><button id="simToggle">Start simulation</button></div><label for="simSpeed">Simulation speed</label><input id="simSpeed" type="range" min="1" max="5" value="2"><div id="simStatus" class="hint">Paused · Turn 0</div></div>
 <div class="section"><h2>World history</h2><p class="hint">A timeline of important actions and interactions.</p><div id="eventHistory" class="hint">No events recorded yet.</div></div>
 <div class="section"><h2>Character library</h2><p class="hint">Archived characters stay in this browser even after you remove them from a world. Restore them into the current world whenever you want.</p><div id="characterLibrary" class="hint">No archived characters yet.</div></div>
-<div class="section"><h2>AI character engine</h2><p class="hint">Connect a model so characters can independently choose actions and dialogue from their personality, goals, memories and relationships. One AI request is made per world turn.</p><label for="aiApiKey">OpenAI API key (kept in this tab only)</label><input id="aiApiKey" type="password" autocomplete="off" placeholder="sk-…"><label for="aiModel">AI model</label><input id="aiModel" value="gpt-6-luna" placeholder="gpt-6-luna"><div class="two" style="margin-top:8px"><button id="testAI">Test connection</button><button id="clearAIKey">Clear key</button></div><div id="aiStatus" class="ai-status">Not connected · Simulation uses the built-in behaviour system.</div><p class="hint">The key is not saved in campaign files or GitHub. It stays in this browser tab's session storage. API usage may cost money.</p></div>
+<div class="section"><h2>AI character engine</h2><p class="hint">Sign in to use the secure server connection, or use your own key in guest mode. Characters can independently choose actions and dialogue from their personality, goals, memories and relationships. One AI request is made per world turn.</p><label for="aiApiKey">Personal OpenAI API key (guest mode only)</label><input id="aiApiKey" type="password" autocomplete="off" placeholder="sk-…"><label for="aiModel">AI model</label><input id="aiModel" value="gpt-6-luna" placeholder="gpt-6-luna"><div class="two" style="margin-top:8px"><button id="testAI">Test connection</button><button id="clearAIKey">Clear key</button></div><div id="aiStatus" class="ai-status">Not connected · Simulation uses the built-in behaviour system.</div><p class="hint">Signed-in accounts use the secure simulator server connection. Guests can use their own temporary key; it stays in this tab only. API usage may cost money.</p></div>
 <div class="section"><h2>Game Master console</h2><p class="hint">Give simple world commands and watch characters respond to the world.</p><div id="log" aria-live="polite"><p class="logline">Welcome, Game Master. Your world is waiting.</p></div><div class="command"><input id="commandInput" placeholder="move Mira to 4, 5"><button class="primary" id="runCommand">Run</button></div><p class="hint" style="margin-top:8px">Try: <b>move Alex to 4, 5</b> · <b>resize Alex to 32 x 48 pixels</b> · <b>say Alex: Hello!</b> · <b>wait</b></p></div>
 </aside>
 </main>
@@ -335,14 +335,40 @@ function updateAIStatus(message,kind=""){const el=$("aiStatus");el.textContent=m
 // Uses the OpenAI Responses API, gives requests a timeout, and turns API
 // failures into actionable messages instead of hiding the provider response.
 async function requestAI(input){
- const key=$("aiApiKey").value.trim();
- if(!key)throw new Error("No OpenAI API key is connected. Add your API key in AI character engine.");
  const model=$("aiModel").value.trim()||"gpt-6-luna";
- if(!model)throw new Error("Enter an OpenAI model name.");
+ const body={model,input,max_output_tokens:1800};
+ // Signed-in users go through the authenticated Supabase proxy. The OpenAI
+ // secret never enters the browser in this mode.
+ if(cloudClient&&cloudUser){
+  const {data,error}=await cloudClient.auth.getSession();
+  if(error)throw new Error("Could not read your sign-in session: "+error.message);
+  const token=data.session&&data.session.access_token;
+  if(!token)throw new Error("Your account session expired. Sign in again to use secure AI.");
+  const response=await fetch(SUPABASE_URL+"/functions/v1/simulator-ai",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,"apikey":SUPABASE_PUBLISHABLE_KEY},
+   body:JSON.stringify(body)
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok){
+   const detail=result.error&&result.error.message?result.error.message:"Secure AI request failed ("+response.status+").";
+   if(response.status===401)throw new Error("Your account session expired. Sign in again.");
+   if(response.status===503)throw new Error(detail+" Set the OPENAI_API_KEY secret in Supabase.");
+   throw new Error(detail);
+  }
+  if(result.status==="incomplete")throw new Error("The AI response was incomplete. Try reducing the number of characters or details.");
+  if(result.status==="failed")throw new Error(result.error&&result.error.message?result.error.message:"OpenAI reported that the response failed.");
+  const serverOutput=result.output_text||(result.output||[]).flatMap(item=>item.content||[]).filter(part=>part.type==="output_text").map(part=>part.text||"").join("\\n");
+  if(!serverOutput.trim())throw new Error("The secure AI service returned no text.");
+  return serverOutput;
+ }
+ // Guest mode remains available with the player's own temporary API key.
+ const key=$("aiApiKey").value.trim();
+ if(!key)throw new Error("Sign in to use the secure shared AI connection, or enter your own OpenAI API key for guest mode.");
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
  let response,data={};
  try{
-  response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},signal:controller.signal,body:JSON.stringify({model,input,store:false,max_output_tokens:1800,text:{format:{type:"json_object"}}})});
+  response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},signal:controller.signal,body:JSON.stringify({...body,store:false,text:{format:{type:"json_object"}}})});
   data=await response.json().catch(()=>({}));
  }catch(error){
   if(error.name==="AbortError")throw new Error("The AI request timed out after 60 seconds. Try again or use a smaller world.");
@@ -361,7 +387,7 @@ async function requestAI(input){
  }
  if(data.status==="incomplete")throw new Error("The AI response was incomplete"+(data.incomplete_details&&data.incomplete_details.reason?": "+data.incomplete_details.reason:"")+". Try reducing the number of characters or details.");
  if(data.status==="failed")throw new Error(data.error&&data.error.message?data.error.message:"OpenAI reported that the response failed.");
- const output=data.output_text||(data.output||[]).flatMap(item=>item.content||[]).filter(part=>part.type==="output_text").map(part=>part.text||"").join("\n");
+ const output=data.output_text||(data.output||[]).flatMap(item=>item.content||[]).filter(part=>part.type==="output_text").map(part=>part.text||"").join("\\n");
  if(!output.trim())throw new Error("OpenAI returned no text. Check model access and try again.");
  return output;
 }
