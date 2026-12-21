@@ -2,13 +2,15 @@
 
 A browser-based AI world and character simulator. You act as the Game Master: create characters and worlds, guide events, and let character behaviour and AI-driven simulation shape what happens.
 
-**Live app:** https://700mils.github.io/Ai-Word-SIM/
+**Live app:** https://700mils.github.io/Ai-Word-SIM/  
+**AI Art Studio:** https://700mils.github.io/Ai-Word-SIM/ai-art-studio.html
 
 ## Start here
 
 - Open the live app above to use the simulator.
 - Read [the source code map](docs/CODE_MAP.md) before editing the code.
 - The main application currently lives in [`index.html`](index.html).
+- The shared image and animation workspace lives in [`ai-art-studio.html`](ai-art-studio.html) and [`ai-art-engine.js`](ai-art-engine.js). It opens standalone or inside the simulator from the **AI Art Studio** button.
 
 ## Find a feature in the code
 
@@ -27,12 +29,16 @@ Open `index.html` and use **Ctrl+F** to search for one of these section banners:
 | `09. CHARACTER ABILITIES AND ADVANCED EDITOR` | Abilities and advanced character settings |
 | `10. DICE AND CHARACTER ACTION CONTROL` | Dice and AI action control |
 | `11. BATTLE MODE` | Battle interface and combat logic |
+| `AI Art Studio` | Shared AI image generation, image editing, pixel editing, animation frames, GIF and spritesheet export |
 
 ## Project layout
 
 ```text
 Ai-Word-SIM/
 ├── index.html          # App markup, CSS, and simulator JavaScript
+├── ai-art-studio.html  # Standalone AI Art Studio (also embedded in the simulator)
+├── ai-art-engine.js    # Shared image, animation, pixel-editing, and export engine
+├── studio.html         # Legacy URL redirect to the shared AI Art Studio
 ├── README.md           # Project overview and quick navigation
 └── docs/
     └── CODE_MAP.md     # Detailed feature/function map
@@ -45,6 +51,7 @@ Ai-Word-SIM/
 - Add or update source comments when introducing a major system.
 - Check JavaScript syntax after code changes and test the affected feature in the browser.
 - Do not put privileged Supabase credentials in frontend code.
+- The AI Art Studio uses a user-supplied OpenAI API key from the current browser tab; image API usage is billed separately from ChatGPT and must be tested with a key that has image access.
 
 ## Architecture note
 
