@@ -57,6 +57,7 @@ try{
  await page.getByRole("button",{name:/Rig persistence test/}).waitFor({timeout:10000});
  await page.locator("#newProjectBtn").click();
  await page.waitForFunction(()=>document.querySelector("#artStatus").textContent.includes("New project started"),{},{timeout:5000});
+ assert.equal(await page.evaluate(()=>window.AICharacterRig.getParts().length),0,"new projects should not retain the previous character rig");
  await page.getByRole("button",{name:/Rig persistence test/}).click();
  await page.waitForFunction(()=>window.AICharacterRig?.getParts().length===5,{},{timeout:5000});
  assert.equal(await page.evaluate(()=>window.AICharacterRig.getParts()[3].name),"arm-left","saved project should restore rig layer names");
