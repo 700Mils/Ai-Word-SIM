@@ -42,6 +42,7 @@
   if(event.origin!==location.origin||event.source!==window.parent)return;
   const data=event.data;
   if(!data||data.type!=="AI_ART_STUDIO_CONTEXT"||!Array.isArray(data.characters))return;
+  if(window.AIArtEngine?.setLibraryUser)window.AIArtEngine.setLibraryUser(data.userId||"guest");
   const previous=target.value;
   target.replaceChildren();
   const selectedOption=document.createElement("option");selectedOption.value="selected";selectedOption.textContent="Selected character";target.append(selectedOption);
