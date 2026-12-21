@@ -12,7 +12,7 @@ page.on("request", request => {
 try {
   await page.goto("http://127.0.0.1:4173/ai-art-studio.html", { waitUntil: "domcontentloaded", timeout: 45000 });
   await page.locator("#artStatus").waitFor();
-  await page.waitForFunction(() => window.TesseraModelModuleLoaded === true, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.LiliPixelLocal !== undefined, null, { timeout: 20000 });
 
   // The local sprite tool must expose and generate the full 60-frame option.
   assert.ok(await page.locator("#localPixelFrames option").evaluateAll(options => options.some(option => option.value === "60" || option.textContent.trim() === "60")),
