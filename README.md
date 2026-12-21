@@ -39,6 +39,7 @@ Ai-Word-SIM/
 ├── ai-art-studio.html  # Standalone AI Art Studio (also embedded in the simulator)
 ├── ai-art-engine.js    # Shared image, animation, pixel-editing, and export engine
 ├── studio.html         # Legacy URL redirect to the shared AI Art Studio
+├── vendor/             # Local GIF encoder, same-origin worker, and MIT license
 ├── README.md           # Project overview and quick navigation
 └── docs/
     └── CODE_MAP.md     # Detailed feature/function map
