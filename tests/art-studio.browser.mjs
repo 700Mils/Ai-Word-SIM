@@ -94,6 +94,18 @@ try {
   const gif = await gifDownload;
   assert.match(gif.suggestedFilename(), /animation\.gif$/);
 
+  // Verify that two simulator accounts receive separate local project libraries.
+  await page.evaluate(() => window.AIArtEngine.setLibraryUser("browser-test-account-A"));
+  await page.locator("#newProjectBtn").click();
+  await page.locator("#manualNewCanvasBtn").click();
+  await page.locator("#projectName").fill("Account A private project");
+  await page.locator("#saveProjectBtn").click();
+  await page.getByRole("button", { name: /Account A private project/ }).waitFor({ timeout: 10000 });
+  await page.evaluate(() => window.AIArtEngine.setLibraryUser("browser-test-account-B"));
+  assert.equal(await page.locator("#savedProjects .saved-project").count(), 0, "account B must not see account A's projects");
+  await page.evaluate(() => window.AIArtEngine.setLibraryUser("browser-test-account-A"));
+  await page.getByRole("button", { name: /Account A private project/ }).waitFor({ timeout: 10000 });
+
   // Verify the embedded studio can send an asset to a newly created simulator character.
   await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "domcontentloaded", timeout: 45000 });
   const beforeCharacters = await page.locator(".character").count();
