@@ -57,12 +57,29 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 @media(max-width:600px){.dialogue-overlay{bottom:8px;width:96vw}.dialogue-card{padding:9px 9px 7px}.speaker-portraits{justify-content:flex-start;min-height:76px;gap:16px}.speaker-portrait{flex-basis:50px;width:50px;height:58px}.dialogue-copy{min-height:60px}}
 
 </style>
-</head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script>\n</head>
 <body>
 <header><div class="brand"><div class="mark">W</div><div>AI World Simulator<small>World builder · prototype 0.1</small></div></div><div class="actions"><button id="saveBtn">Save campaign</button><button id="exportBtn">Export</button></div></header>
 <main>
 <aside class="panel">
- <div class="section"><h2>World setup</h2><p class="hint">Set the size of your grid. Each square is one tile.</p><div class="two"><div><label for="cols">Columns</label><input id="cols" type="number" min="4" max="40" value="16"></div><div><label for="rows">Rows</label><input id="rows" type="number" min="4" max="30" value="12"></div></div><button id="resizeBtn" style="width:100%;margin-top:9px">Apply grid size</button><label for="mapUpload">Import map image</label><input id="mapUpload" type="file" accept="image/*"><p class="hint">Your image is used as the map background. The grid stays on top.</p></div>
+ 
+<div class="section" id="accountSection">
+<h2>Account & cloud saves</h2>
+<p class="hint">Guest mode keeps saving in this browser. Sign in to sync worlds and your character library across devices.</p>
+<div id="accountStatus" class="hint">Guest mode · Local browser saving is active.</div>
+<label for="accountEmail">Email</label><input id="accountEmail" type="email" autocomplete="email" placeholder="you@example.com">
+<label for="accountPassword">Password</label><input id="accountPassword" type="password" autocomplete="current-password" placeholder="At least 8 characters">
+<div class="two" style="margin-top:9px"><button id="signInBtn">Sign in</button><button id="signUpBtn" class="primary">Create account</button></div>
+<button id="signOutBtn" style="width:100%;margin-top:8px;display:none">Sign out</button>
+<div id="cloudControls" style="display:none">
+<div class="two" style="margin-top:12px"><button id="cloudSaveBtn" class="primary">Save to cloud</button><button id="cloudRefreshBtn">Refresh cloud saves</button></div>
+<label for="cloudWorldSelect">Your cloud worlds</label><select id="cloudWorldSelect"><option value="">No cloud worlds loaded</option></select>
+<button id="cloudLoadBtn" style="width:100%;margin-top:8px">Load selected cloud world</button>
+<button id="importLocalBtn" style="width:100%;margin-top:8px">Import this browser's local world</button>
+<p class="hint">Cloud and local saves are separate. Loading a cloud world changes the current game; your previous local autosave remains stored.</p>
+</div>
+</div>
+\n <div class="section"><h2>World setup</h2><p class="hint">Set the size of your grid. Each square is one tile.</p><div class="two"><div><label for="cols">Columns</label><input id="cols" type="number" min="4" max="40" value="16"></div><div><label for="rows">Rows</label><input id="rows" type="number" min="4" max="30" value="12"></div></div><button id="resizeBtn" style="width:100%;margin-top:9px">Apply grid size</button><label for="mapUpload">Import map image</label><input id="mapUpload" type="file" accept="image/*"><p class="hint">Your image is used as the map background. The grid stays on top.</p></div>
  <div class="section"><h2>Add a character</h2><label for="charName">Character name</label><input id="charName" maxlength="24" placeholder="e.g. Mira"><label for="charSprite">Sprite image (optional)</label><input id="charSprite" type="file" accept="image/*"><button class="primary" id="addChar" style="width:100%;margin-top:10px">＋ Add character</button><p class="hint" style="margin-top:9px">Click a character on the map or in the list to select it, then click a tile to move it.</p></div>
  <div class="section"><h2>Character mind</h2><p class="hint">Select a character, then define who they are and how they should behave.</p><label for="charPersonality">Personality</label><textarea id="charPersonality" rows="3" maxlength="800" placeholder="e.g. Curious, cautious, loyal, easily embarrassed..."></textarea><label for="charBehaviour">How should they act?</label><textarea id="charBehaviour" rows="3" maxlength="1000" placeholder="e.g. Avoid fights, protect Mira, ask questions before trusting strangers..."></textarea><label for="charGoal">Personal goal (optional)</label><input id="charGoal" maxlength="240" placeholder="e.g. Find out who built the ruins"><label for="charGender">Character gender / voice presentation</label><select id="charGender"><option value="unspecified">Unspecified</option><option value="female">Female</option><option value="male">Male</option><option value="nonbinary">Non-binary</option></select><label for="charVoiceSelect">Character text-to-speech voice</label><select id="charVoiceSelect"><option value="">Automatic / system default</option></select><p class="hint">Gender is included in the AI character profile. Browsers do not reliably label voice gender, so choose a voice manually for the best match.</p><p class="hint" id="mindStatus">Select a character to edit their mind.</p></div>
  <div class="section"><h2>Character animation</h2><p class="hint">Select a character, then open the full-screen pixel editor to create Rest and Move animations.</p><button id="openAnimationEditor" class="primary" style="width:100%">🎞 Open animation editor</button></div>
@@ -218,5 +235,117 @@ catch(e){note("The previous autosave could not be restored. Try loading a saved 
 
 restoreAutosave();refreshSaves();sizeBoard();renderWorldHistory();renderLibrary();renderCharacterSocial();renderNeeds();
 })();
-</script>
+
+/* Account mode is optional. The original local autosave and campaign storage remain enabled. */
+const SUPABASE_URL="https://bvyscotpnjatqxjfdfep.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_St-OgYB3SpKALctW-J4h6Q_WoShXfzc";
+let cloudClient=null,cloudUser=null;
+function accountStatus(message){$("accountStatus").textContent=message}
+function updateAccountUI(){
+ const signed=!!cloudUser;
+ $("signInBtn").style.display=signed?"none":"";
+ $("signUpBtn").style.display=signed?"none":"";
+ $("signOutBtn").style.display=signed?"":"none";
+ $("cloudControls").style.display=signed?"block":"none";
+ $("accountEmail").disabled=signed;$("accountPassword").disabled=signed;
+ if(signed)accountStatus("Signed in as "+(cloudUser.email||"your account")+" · Local saving remains active.");
+ else accountStatus("Guest mode · Local browser saving is active. Sign in to enable cloud saves.");
+}
+async function refreshCloudWorlds(){
+ if(!cloudClient||!cloudUser)return;
+ accountStatus("Loading your cloud worlds…");
+ const {data,error}=await cloudClient.from("worlds").select("id,name,updated_at").order("updated_at",{ascending:false});
+ if(error){accountStatus("Could not load cloud saves: "+error.message);return}
+ const sel=$("cloudWorldSelect");sel.innerHTML='<option value="">Choose a cloud world…</option>';
+ (data||[]).forEach(w=>{const o=document.createElement("option");o.value=w.id;o.textContent=w.name+" · "+new Date(w.updated_at).toLocaleString();sel.append(o)});
+ accountStatus("Signed in as "+(cloudUser.email||"your account")+" · "+(data||[]).length+" cloud world(s). Local saving remains active.");
+}
+async function cloudSaveCurrent(){
+ if(!cloudClient||!cloudUser)return;
+ const button=$("cloudSaveBtn");button.disabled=true;
+ try{
+  const data=snapshot();data.storyLines=storyLines;data.savedAt=Date.now();
+  const name=($("campaignName").value||"My world").trim().slice(0,100)||"My world";
+  const {data:row,error}=await cloudClient.from("worlds").insert({user_id:cloudUser.id,name,snapshot:data,version:1}).select("id").single();
+  if(error)throw error;
+  const archived=(characterLibrary||[]);
+  if(archived.length){
+   const rows=archived.map(c=>({user_id:cloudUser.id,name:String(c.name||"Character").slice(0,100),character_data:c}));
+   const {error:charError}=await cloudClient.from("characters").insert(rows);
+   if(charError)throw charError;
+  }
+  accountStatus("Cloud save created successfully. Your local browser save is still kept.");
+  await refreshCloudWorlds();
+  $("cloudWorldSelect").value=row.id;
+ }catch(e){accountStatus("Cloud save failed: "+(e.message||"Unknown error"))}
+ finally{button.disabled=false}
+}
+async function cloudLoadSelected(){
+ const id=$("cloudWorldSelect").value;if(!id||!cloudClient||!cloudUser)return;
+ if(!confirm("Load this cloud world into the game? Your existing local autosave will remain stored, but the current screen will change."))return;
+ $("cloudLoadBtn").disabled=true;
+ try{
+  const {data,error}=await cloudClient.from("worlds").select("snapshot,name").eq("id",id).single();
+  if(error)throw error;
+  const d=data.snapshot;if(!d||!Array.isArray(d.characters))throw new Error("This cloud save has an unsupported format.");
+  cols=d.cols||16;rows=d.rows||12;characters=d.characters;
+  characters.forEach(c=>{c.needs=c.needs||{energy:100,social:50,hunger:0};c.relationships=c.relationships||{};c.memories=c.memories||[];c.gender=c.gender||"unspecified";c.voiceName=c.voiceName||""});
+  mapData=d.mapData||"";$("mapImage").src=mapData;$("campaignName").value=data.name||d.name||"Cloud world";
+  storyLines.splice(0,storyLines.length,...(d.storyLines||[]));simTurn=d.turn||0;eventHistory=d.events||[];
+  if(d.log)$("log").innerHTML=d.log;
+  renderStoryLines();sizeBoard();render();renderWorldHistory();scheduleAutosave();
+  accountStatus("Cloud world loaded. A local browser autosave has also been created.");
+ }catch(e){accountStatus("Could not load cloud world: "+(e.message||"Unknown error"))}
+ finally{$("cloudLoadBtn").disabled=false}
+}
+async function importLocalWorld(){
+ if(!cloudClient||!cloudUser)return;
+ let d=null;try{d=JSON.parse(localStorage.getItem(AUTO_KEY)||"null")}catch(e){}
+ if(!d){accountStatus("No local autosave was found in this browser.");return}
+ if(!confirm("Import the current browser's local autosave as a new cloud world? The local copy will not be deleted."))return;
+ const {error}=await cloudClient.from("worlds").insert({user_id:cloudUser.id,name:(d.name||"Imported local world").slice(0,100),snapshot:d,version:1});
+ if(error){accountStatus("Import failed: "+error.message);return}
+ const archive=characterLibrary||[];
+ if(archive.length){
+  const {error:ce}=await cloudClient.from("characters").insert(archive.map(c=>({user_id:cloudUser.id,name:String(c.name||"Character").slice(0,100),character_data:c})));
+  if(ce){accountStatus("World imported, but character archive import failed: "+ce.message);await refreshCloudWorlds();return}
+ }
+ await refreshCloudWorlds();accountStatus("Local world and archived characters imported. Browser copies were kept.");
+}
+async function initAccountSystem(){
+ try{
+  if(!window.supabase||!window.supabase.createClient)throw new Error("Account library did not load. Refresh the page to try again.");
+  cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
+  cloudUser=data.session&&data.session.user||null;updateAccountUI();
+  cloudClient.auth.onAuthStateChange((_event,session)=>{cloudUser=session&&session.user||null;updateAccountUI();if(cloudUser)refreshCloudWorlds()});
+  if(cloudUser)await refreshCloudWorlds();
+ }catch(e){accountStatus("Account service unavailable: "+e.message+" Guest/local mode still works.")}
+}
+$("signUpBtn").onclick=async()=>{
+ const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
+ if(!email||password.length<8){accountStatus("Enter a valid email and a password of at least 8 characters.");return}
+ $("signUpBtn").disabled=true;
+ const {data,error}=await cloudClient.auth.signUp({email,password});
+ $("signUpBtn").disabled=false;
+ if(error){accountStatus("Account creation failed: "+error.message);return}
+ if(data.session){cloudUser=data.user;updateAccountUI();refreshCloudWorlds()}
+ else accountStatus("Account created. Check your email for the confirmation link, then sign in.");
+};
+$("signInBtn").onclick=async()=>{
+ const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
+ if(!email||!password){accountStatus("Enter your email and password.");return}
+ $("signInBtn").disabled=true;
+ const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
+ $("signInBtn").disabled=false;
+ if(error){accountStatus("Sign-in failed: "+error.message);return}
+ cloudUser=data.user;updateAccountUI();await refreshCloudWorlds();
+};
+$("signOutBtn").onclick=async()=>{const {error}=await cloudClient.auth.signOut();if(error){accountStatus("Sign-out failed: "+error.message);return}cloudUser=null;updateAccountUI()};
+$("cloudSaveBtn").onclick=cloudSaveCurrent;
+$("cloudRefreshBtn").onclick=refreshCloudWorlds;
+$("cloudLoadBtn").onclick=cloudLoadSelected;
+$("importLocalBtn").onclick=importLocalWorld;
+initAccountSystem();
+\n</script>
 </body></html>
