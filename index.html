@@ -327,6 +327,7 @@ restoreAutosave();refreshSaves();sizeBoard();renderWorldHistory();renderLibrary(
 /* Account mode is optional. The original local autosave and campaign storage remain enabled. */
 const SUPABASE_URL="https://bvyscotpnjatqxjfdfep.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_St-OgYB3SpKALctW-J4h6Q_WoShXfzc";
+const AUTH_CONFIRM_REDIRECT="https://700mils.github.io/Ai-Word-SIM/";
 let cloudClient=null,cloudUser=null;
 function accountStatus(message){$("accountStatus").textContent=message}
 function updateAccountUI(){
@@ -407,7 +408,7 @@ async function initAccountSystem(){
  try{
   if(!window.supabase||!window.supabase.createClient)throw new Error("Account library did not load. Refresh the page to try again.");
   cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-  const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
+  const hashParams=new URLSearchParams(window.location.hash.replace(/^#/,"")); const authError=hashParams.get("error_description")||hashParams.get("error"); if(authError)accountStatus("Email confirmation failed: "+authError+". Return to the simulator and request a fresh confirmation email."); const {data,error}=await cloudClient.auth.getSession();if(error)throw error;
   cloudUser=data.session&&data.session.user||null;updateAccountUI();
   cloudClient.auth.onAuthStateChange((_event,session)=>{cloudUser=session&&session.user||null;updateAccountUI();if(cloudUser)refreshCloudWorlds()});
   if(cloudUser)await refreshCloudWorlds();
@@ -417,11 +418,11 @@ $("signUpBtn").onclick=async()=>{
  const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
  if(!email||password.length<8){accountStatus("Enter a valid email and a password of at least 8 characters.");return}
  $("signUpBtn").disabled=true;
- const {data,error}=await cloudClient.auth.signUp({email,password});
+ const {data,error}=await cloudClient.auth.signUp({email,password,options:{emailRedirectTo:AUTH_CONFIRM_REDIRECT}});
  $("signUpBtn").disabled=false;
  if(error){accountStatus("Account creation failed: "+error.message);return}
  if(data.session){cloudUser=data.user;updateAccountUI();refreshCloudWorlds()}
- else accountStatus("Account created. Check your email for the confirmation link, then sign in.");
+ else accountStatus("Account created. Check your email and open the confirmation link. It should return you to the simulator.");
 };
 $("signInBtn").onclick=async()=>{
  const email=$("accountEmail").value.trim(),password=$("accountPassword").value;
