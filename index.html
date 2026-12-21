@@ -425,8 +425,7 @@ async function aiSimulationTurn(){
  try{
   const raw=await requestAI(buildWorldPrompt());
   let result;
-  try{result=JSON.parse(raw.replace(new RegExp("^\\s*"+String.fromCharCode(96).repeat(3)+"(?:json)?\\s*","i"),"").replace(new RegExp("\\s*"+String.fromCharCode(96).repeat(3)+"\\s*$"),""))}
-  catch(e){throw new Error("AI response was not valid JSON. Try another model.")}
+  result=parseAIJSON(raw,"World AI");
   if(!Array.isArray(result.actions))throw new Error("AI response did not contain an actions list.");
   simTurn++;
   result.actions.forEach(a=>{
