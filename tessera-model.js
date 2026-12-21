@@ -33,7 +33,13 @@ let Tessera = null;
     try {
       if (!Tessera) {
         setStatus("Loading the free neural runtime…");
-        const runtime = await import("https://huggingface.co/cfahlgren1/tessera-small-onnx/resolve/main/web/tessera.js");
+        const runtimeResponse = await fetch("https://huggingface.co/cfahlgren1/tessera-small-onnx/resolve/main/web/tessera.js");
+        if (!runtimeResponse.ok) throw new Error("Could not download the free model runtime (HTTP " + runtimeResponse.status + ").");
+        const runtimeSource = await runtimeResponse.text();
+        const runtimeUrl = URL.createObjectURL(new Blob([runtimeSource], { type: "text/javascript" }));
+        let runtime;
+        try { runtime = await import(runtimeUrl); }
+        finally { URL.revokeObjectURL(runtimeUrl); }
         Tessera = runtime.Tessera;
         if (!Tessera) throw new Error("The model runtime did not expose Tessera.");
       }
