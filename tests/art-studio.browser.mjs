@@ -28,6 +28,14 @@ try {
   assert.ok(sixtyFrameResult.unique > 1, "60-frame sequence should contain motion, not duplicates");
   assert.ok(sixtyFrameResult.first.startsWith("data:image/png;base64,"), "generated frames should be PNG data URLs");
 
+  // Exercise the actual visible Generate Motion button, not only the exported helper.
+  await page.locator("#localPixelPrompt").fill("forest elf knight with green cloak");
+  await page.locator("#localPixelFrames").selectOption("60");
+  await page.locator("#localPixelAnimationBtn").click();
+  await page.waitForFunction(() => window.AIArtEngine?.state.frames.length === 60, null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.AIArtEngine.state.frames.length), 60,
+    "the visible local animation button must honor the selected 60-frame count");
+
   await page.locator("#manualNewCanvasBtn").click();
   const canvas = page.locator("#pixelCanvas");
   await canvas.waitFor({ state: "visible" });
