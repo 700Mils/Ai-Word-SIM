@@ -59,6 +59,11 @@
         setStatus("Neural model ready. Backend: " + data.backend + ". Inference runs on this device.");
         return;
       }
+      if (data.type === "generation-progress") {
+        const percent = Math.round(((data.completed + data.step / 16) / data.total) * 100);
+        setStatus("Generating locally: " + percent + "% (" + (data.completed + 1) + " of " + data.total + " sprites). Keep this tab open.");
+        return;
+      }
       if (data.type === "result") {
         generating = false; setBusy(); $("neuralModelVariations").replaceChildren();
         (data.sprites || []).forEach(addVariation);
