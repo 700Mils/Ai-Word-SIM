@@ -37,7 +37,7 @@ The **AI Art Studio** button in the simulator opens `ai-art-studio.html` in an i
 The Studio has three different kinds of functionality that should not be confused:
 
 - **Local neural image model:** the optional Tessera model runs in a browser worker after downloading and caching its weights. It generates four 16×16 pixel-art variations. It is a small third-party model, not a detailed general-purpose image generator or image-to-image editor. Its published model licence is CC BY-NC 4.0 (non-commercial).
-- **Procedural placeholder generator and basic motion:** `local-pixel-ai.js` creates prompt-influenced placeholder sprites and simple motion frames. This is deterministic procedural code, not a trained generative model.
+- **Procedural placeholder generator and basic motion:** `local-pixel-ai.js` creates prompt-influenced placeholder sprites and simple motion frames (2–60 frames per sequence). This is deterministic procedural code, not a trained generative model.
 - **Manual editor:** drawing, image import/editing, frame-by-frame animation, PNG/GIF/spritesheet export, and IndexedDB project storage work locally without a generation API, API key, subscription, or credits.
 
 The Studio does not call OpenAI, Replicate, Stability, Runway, or another paid image-generation API. The optional Tessera model runtime and weights are downloaded from its public model host.
