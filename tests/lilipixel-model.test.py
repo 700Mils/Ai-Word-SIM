@@ -2,11 +2,13 @@ import torch
 from diffusers import DiffusionPipeline
 
 MODEL_ID = "Pinkstack/LiliPixel-V1-190M"
+CUSTOM_PIPELINE_REVISION = "ccfd954bfb89321d3e2d3c6fb62eb7296ea3bd78"
 
 def main():
     pipe = DiffusionPipeline.from_pretrained(
         MODEL_ID,
         custom_pipeline=MODEL_ID,
+        custom_revision=CUSTOM_PIPELINE_REVISION,
         trust_remote_code=True,
         torch_dtype=torch.float32,
         low_cpu_mem_usage=True,
