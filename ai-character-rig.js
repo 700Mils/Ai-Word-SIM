@@ -76,6 +76,19 @@ async function separateTransparentComponents(file){
 }
 
 function chooseCanvasSize(){const canvas=$("pixelCanvas");if(canvas&&canvas.width&&canvas.height){baseWidth=canvas.width;baseHeight=canvas.height}}
+async function loadSnapshot(snapshot){
+ if(!snapshot||!Array.isArray(snapshot.parts))return;
+ const restored=await Promise.all(snapshot.parts.map(async saved=>{
+  const image=new Image();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("Could not restore rig layer "+(saved.name||"image")));image.src=saved.src});
+  return{name:String(saved.name||"part"),image,src:saved.src,x:Number(saved.x)||0,y:Number(saved.y)||0,
+   rotation:Number(saved.rotation)||0,pivotX:clamp(Number(saved.pivotX)||0,0,image.naturalWidth),
+   pivotY:clamp(Number(saved.pivotY)||0,0,image.naturalHeight)};
+ }));
+ parts.splice(0,parts.length,...restored);
+ baseWidth=clamp(Number(snapshot.width)||128,8,2048);baseHeight=clamp(Number(snapshot.height)||128,8,2048);
+ selected=parts.length-1;refreshSelect();if(parts.length)preview(false);
+}
 function refreshSelect(){
  const select=$("rigSelectedPart");select.replaceChildren();
  parts.forEach((part,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=part.name||("Part "+(index+1));select.append(option)});
@@ -166,6 +179,8 @@ $("rigGenerateAnimation").addEventListener("click",async()=>{
 setEnabled(false);
 window.AICharacterRig={
  getParts:()=>parts.map(({name,x,y,rotation,pivotX,pivotY,image})=>({name,x,y,rotation,pivotX,pivotY,width:image.naturalWidth,height:image.naturalHeight})),
+ getSnapshot:()=>({width:baseWidth,height:baseHeight,parts:parts.map(({name,src,x,y,rotation,pivotX,pivotY})=>({name,src,x,y,rotation,pivotX,pivotY}))}),
+ loadSnapshot,
  renderFrame:(phase,motion)=>render(phase,motion,true).toDataURL("image/png")
 };
 })();
