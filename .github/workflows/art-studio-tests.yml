@@ -6,6 +6,7 @@ on:
       - "ai-art-engine.js"
       - "local-pixel-ai.js"
       - "tessera-model.js"
+      - "tessera-worker.js"
       - "index.html"
       - "vendor/**"
       - "tests/art-studio.browser.mjs"
