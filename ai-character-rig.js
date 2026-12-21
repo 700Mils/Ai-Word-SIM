@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id);
 const parts=[];
 let selected=-1,baseWidth=128,baseHeight=128,importMode="layers";
 const status=(message,error=false)=>{const el=$("rigStatus");if(el){el.textContent=message;el.classList.toggle("error",error)}};
-const controls=["rigSelectedPart","rigPartX","rigPartY","rigPartRotation","rigPivotX","rigPivotY","rigResetPart","rigRemovePart","rigGenerateAnimation"];
+const controls=["rigSelectedPart","rigPartName","rigPartX","rigPartY","rigPartRotation","rigPivotX","rigPivotY","rigResetPart","rigRemovePart","rigGenerateAnimation"];
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function setEnabled(enabled){controls.forEach(id=>{const el=$(id);if(el)el.disabled=!enabled})}
 function guessPivot(name,w,h){
@@ -84,6 +84,7 @@ function refreshSelect(){
  else{selected=-1;select.add(new Option("No parts imported",""));status("Import transparent PNG body parts to start.")}
 }
 function showSelected(){const p=parts[selected];if(!p)return;
+ $("rigPartName").value=p.name;
  $("rigPartX").value=String(p.x);$("rigPartY").value=String(p.y);$("rigPartRotation").value=String(p.rotation);
  $("rigPivotX").value=String(p.pivotX);$("rigPivotY").value=String(p.pivotY);
 }
@@ -132,13 +133,15 @@ $("rigPartUpload").addEventListener("change",async event=>{
 $("rigSelectedPart").addEventListener("change",event=>{selected=Number(event.target.value);showSelected()});
 function updatePart(){
  const p=parts[selected];if(!p)return;
+ const nextName=$("rigPartName").value.trim();if(nextName)p.name=nextName;
+ const option=$("rigSelectedPart").options[selected];if(option)option.textContent=p.name;
  p.x=Number($("rigPartX").value)||0;p.y=Number($("rigPartY").value)||0;
  p.rotation=Number($("rigPartRotation").value)||0;
  p.pivotX=clamp(Number($("rigPivotX").value)||0,0,p.image.naturalWidth);
  p.pivotY=clamp(Number($("rigPivotY").value)||0,0,p.image.naturalHeight);
  preview();
 }
-["rigPartX","rigPartY","rigPartRotation","rigPivotX","rigPivotY"].forEach(id=>$(id).addEventListener("input",updatePart));
+["rigPartName","rigPartX","rigPartY","rigPartRotation","rigPivotX","rigPivotY"].forEach(id=>$(id).addEventListener("input",updatePart));
 $("rigResetPart").addEventListener("click",()=>{
  const p=parts[selected];if(!p)return;const pivot=guessPivot(p.name,p.image.naturalWidth,p.image.naturalHeight);
  p.x=Math.round((baseWidth-p.image.naturalWidth)/2);p.y=Math.round((baseHeight-p.image.naturalHeight)/2);
