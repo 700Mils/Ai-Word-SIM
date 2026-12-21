@@ -34,6 +34,12 @@ Search for the exact numbered banner in `index.html` (Ctrl+F).
 
 The **AI Art Studio** button in the simulator opens `ai-art-studio.html` in an iframe overlay. The same page is also available directly as a standalone app. Both use the one shared `ai-art-engine.js` file; there are not two separate copies of the generator. It supports image generation, image-to-image editing, pixel brush/eraser edits, multi-frame animation generation, PNG export, GIF export, spritesheet export, and IndexedDB project storage. Image API requests require a user-provided OpenAI API key and may incur separate API charges.
 
+## Manual drawing and animation (no AI required)
+
+Open `ai-art-studio.html` and use **Manual drawing & animation editor**. Import a PNG/JPG/WebP or other browser-supported image, then edit it with the pencil or eraser, or drag the whole drawing with **Move drawing**. Use blank/duplicate/delete frame controls and the timeline preview to create frame-by-frame animation. The same PNG, GIF, and spritesheet export actions work with manually created frames. The manual tools do not call the image API and do not need an API key.
+
+When embedded in the simulator, **Send to simulator** sends the current edited sprite and animation frames to the selected character. If no character is selected, the simulator creates one from the project name. The message bridge is near the end of the main script in `index.html`, labelled `AI ART STUDIO → SIMULATOR`.
+
 ## Styling and page layout
 
 The `<style>` block near the top of `index.html` controls the visual design and responsive layout. The page markup follows it, then the main `<script>` block contains the application logic.
