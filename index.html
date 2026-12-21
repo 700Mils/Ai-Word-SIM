@@ -467,13 +467,6 @@ function updateAdvancedUI(){
  characters.filter(x=>!c||x.id!==c.id).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.name+" · "+Number(x.health??100)+" HP";target.append(o)});
  $("advancedStatus").textContent=c?"Advanced settings for "+c.name:"Select a character to edit advanced settings.";
 }
-Object.entries(advancedFields).forEach(([id,key])=>{const el=$(id);if(el)el.value=c&&c[key]||""});
- $("charEnemy").value=c&&c.role||"ally";$("charAIEnabled").value=c&&c.aiEnabled===false?"off":"on";
- const sel=$("charAttackChoice");sel.innerHTML='<option value="">No forced ability</option>';
- if(c)getAbilities(c).forEach(a=>{const o=document.createElement("option");o.value=a.name;o.textContent=a.name+" · "+a.type;sel.append(o)});
- if(c&&c.forcedAbility)sel.value=c.forcedAbility;
- $("advancedStatus").textContent=c?"Advanced settings for "+c.name:"Select a character to edit advanced settings.";
-}
 Object.entries(advancedFields).forEach(([id,key])=>$(id).addEventListener("input",()=>{const c=currentChar();if(!c)return;c[key]=$(id).value;scheduleAutosave();if(key==="abilitiesText")updateAdvancedUI()}));
 $("charEnemy").onchange=()=>{const c=currentChar();if(c){c.role=$("charEnemy").value;scheduleAutosave()}};
 $("charAIEnabled").onchange=()=>{const c=currentChar();if(c){c.aiEnabled=$("charAIEnabled").value==="on";scheduleAutosave()}};
