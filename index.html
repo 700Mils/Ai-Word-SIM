@@ -387,9 +387,7 @@ function idbOpen(){return new Promise((resolve,reject)=>{const req=indexedDB.ope
 async function idbPut(key,value){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(value,key);tx.oncomplete=()=>{db.close();resolve(true)};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function idbGet(key){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readonly"),req=tx.objectStore("snapshots").get(key);req.onsuccess=()=>{db.close();resolve(req.result||null)};req.onerror=()=>{db.close();reject(req.error)}})}
 function safeSnapshot(){const d=snapshot();d.storyLines=storyLines;d.savedAt=Date.now();return d}
-const priorAutosave=scheduleAutosave;
 scheduleAutosave=function(){
- priorAutosave();
  if(scheduleAutosave.timer)clearTimeout(scheduleAutosave.timer);
  scheduleAutosave.timer=setTimeout(async()=>{
   const data=safeSnapshot(),serialized=JSON.stringify(data);let localOK=false;
