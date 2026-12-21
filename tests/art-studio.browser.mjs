@@ -61,24 +61,29 @@ try {
   assert.equal(await page.locator("#frameStrip .frame-thumb").count(), 2, "duplicate should create second frame");
   await page.waitForFunction(() => document.querySelector("#pixelCanvas").style.pointerEvents !== "none", null, { timeout: 5000 });
 
-  // Make frame 2 visibly different, then prove playback really advances and loops.
-  await page.locator("#pixelColor").evaluate(el => { el.value = "#ff0000"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-  await page.locator('[data-pixel-tool="fill"]').click();
-  const fillBounds = await canvas.boundingBox();
-  await page.mouse.click(fillBounds.x + 2, fillBounds.y + 2);
-  await page.locator("#frameStrip .frame-thumb").first().click();
-  await page.waitForFunction(() => document.querySelector("#pixelCanvas").getContext("2d").getImageData(0, 0, 1, 1).data[3] === 0, null, { timeout: 3000 });
+  // Load two unmistakably different frames and prove playback advances and loops.
+  await page.evaluate(() => {
+    const makeFrame = colour => {
+      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      const x = c.getContext("2d"); x.fillStyle = colour; x.fillRect(0, 0, 64, 64);
+      return c.toDataURL("image/png");
+    };
+    window.AIArtEngine.loadLocalFrames([makeFrame("#0000ff"), makeFrame("#ff0000")]);
+  });
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#pixelCanvas");
+    const p = c.getContext("2d").getImageData(0, 0, 1, 1).data;
+    return p[2] > 200 && p[0] < 40 && c.style.pointerEvents !== "none";
+  }, null, { timeout: 5000 });
   await page.locator("#frameDelay").fill("100");
   await page.locator("#manualPlayBtn").click();
   await page.waitForFunction(() => {
-    const c = document.querySelector("#pixelCanvas");
-    const p = c.getContext("2d").getImageData(0, 0, 1, 1).data;
+    const p = document.querySelector("#pixelCanvas").getContext("2d").getImageData(0, 0, 1, 1).data;
     return p[0] > 200 && p[1] < 80 && p[3] > 200;
   }, null, { timeout: 3000 });
   await page.waitForFunction(() => {
-    const c = document.querySelector("#pixelCanvas");
-    const p = c.getContext("2d").getImageData(0, 0, 1, 1).data;
-    return p[3] === 0;
+    const p = document.querySelector("#pixelCanvas").getContext("2d").getImageData(0, 0, 1, 1).data;
+    return p[2] > 200 && p[0] < 40;
   }, null, { timeout: 3000 });
   await page.locator("#manualStopBtn").click();
   assert.equal(await page.locator("#manualPlayBtn").textContent(), "▶ Preview animation");
