@@ -786,8 +786,8 @@ function battleApply(c,a,target,roll){
  const raw=String(a.raw||String(c.abilitiesText||"").split("\n").find(x=>x.trim().split("|")[0].trim()===a.name)||"");
  const parts=raw.split("|").map(x=>x.trim());
  let damage=a.damage==null?NaN:Number(a.damage);
- if(!Number.isFinite(damage)||damage<0)damage=Number(parts[4]);
- if(!Number.isFinite(damage)||parts[4]==="")damage=null;
+ if(!Number.isFinite(damage)||damage<0)damage=parts[4]!==undefined&&parts[4]!==""?Number(parts[4]):NaN;
+ if(!Number.isFinite(damage))damage=null;
  if(damage===null){const m=(desc+" "+name).match(/(?:deal|inflict|causes?)\s*(\d+)\s*(?:points? of )?damage|(\d+)\s*(?:damage|hp)\b/i);damage=m?Number(m[1]||m[2]):(/attack|strike|blast|slash|fire|hit|punch|beam|bite/i.test(kind+" "+name+" "+desc)?10:0)}
  damage=Math.max(0,Math.min(999,damage));
  if(/heal|restore|regenerat/i.test(name+" "+desc)){
