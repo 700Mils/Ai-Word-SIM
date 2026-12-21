@@ -4,6 +4,7 @@ on:
     paths:
       - "ai-art-studio.html"
       - "ai-art-engine.js"
+      - "ai-character-rig.js"
       - "local-pixel-ai.js"
       - "tessera-model.js"
       - "tessera-worker.js"
@@ -11,6 +12,7 @@ on:
       - "vendor/**"
       - "tests/art-studio.browser.mjs"
       - "tests/neural-model.browser.mjs"
+      - "tests/character-rig.browser.mjs"
       - ".github/workflows/art-studio-tests.yml"
   workflow_dispatch:
 concurrency:
