@@ -49,7 +49,7 @@ try {
 
   const pngDownload = page.waitForEvent("download", { timeout: 15000 });
   await page.locator("#exportPngBtn").click();
-  assert.match((await pngDownload).suggestedFilename(), /ai-art\\.png$/);
+  assert.match((await pngDownload).suggestedFilename(), /ai-art\.png$/);
 
   const sheetDownload = page.waitForEvent("download", { timeout: 15000 });
   await page.locator("#exportSheetBtn").click();
