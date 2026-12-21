@@ -32,7 +32,7 @@
 <hr class="divider"><h2>Saved projects</h2><div id="savedProjects" class="hint">No saved projects yet.</div>
 <p class="note">Projects and generated frames are stored in this browser only. Large images may exceed browser storage limits. Your API key is kept in session storage and is not included in project saves or exported files. This static GitHub Pages app calls the API from your browser; for a public multi-user production service, move API calls behind a secured server-side function.</p>
 </section></main>
-<script src="./ai-art-engine.js"></script>
+<script>if(new URLSearchParams(location.search).has("embedded"))document.querySelector("header a").style.display="none";</script><script src="./ai-art-engine.js"></script>
 <script>
 (()=>{
  const embedded=window.parent!==window;
