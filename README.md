@@ -10,7 +10,7 @@ A browser-based AI world and character simulator. You act as the Game Master: cr
 - Open the live app above to use the simulator.
 - Read [the source code map](docs/CODE_MAP.md) before editing the code.
 - The main application currently lives in [`index.html`](index.html).
-- The shared image and animation workspace lives in [`ai-art-studio.html`](ai-art-studio.html) and [`ai-art-engine.js`](ai-art-engine.js). It opens standalone or inside the simulator from the **AI Art Studio** button.
+- The shared image and animation workspace lives in [`ai-art-studio.html`](ai-art-studio.html) and [`ai-art-engine.js`](ai-art-engine.js). It opens standalone or inside the simulator from the **AI Art Studio** button. Its manual editor imports existing artwork and supports pixel edits, moving the drawing, hand-built frame timelines, and playback without an AI key.
 
 ## Find a feature in the code
 
@@ -29,7 +29,7 @@ Open `index.html` and use **Ctrl+F** to search for one of these section banners:
 | `09. CHARACTER ABILITIES AND ADVANCED EDITOR` | Abilities and advanced character settings |
 | `10. DICE AND CHARACTER ACTION CONTROL` | Dice and AI action control |
 | `11. BATTLE MODE` | Battle interface and combat logic |
-| `AI Art Studio` | Shared AI image generation, image editing, pixel editing, animation frames, GIF and spritesheet export |
+| `AI Art Studio` | Optional AI tools plus a no-AI editor for importing drawings, pencil/eraser edits, moving artwork, frame-by-frame animation, GIF and spritesheet export |
 
 ## Project layout
 
