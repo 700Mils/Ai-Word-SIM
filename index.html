@@ -56,6 +56,11 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 @keyframes speechPulse{50%{opacity:.55}}
 @media(max-width:600px){.dialogue-overlay{bottom:8px;width:96vw}.dialogue-card{padding:9px 9px 7px}.speaker-portraits{justify-content:flex-start;min-height:76px;gap:16px}.speaker-portrait{flex-basis:50px;width:50px;height:58px}.dialogue-copy{min-height:60px}}
 
+
+#gmDie{transition:transform .2s,box-shadow .2s;border:1px solid #648d83}
+#gmDie.roll-pending{transform:scale(1.055);box-shadow:0 0 0 2px #75d6b055,0 0 22px #75d6b077;animation:diceGlow 1.4s ease-in-out infinite}
+@keyframes diceGlow{50%{box-shadow:0 0 0 3px #75d6b044,0 0 26px #75d6b099}}
+#accountStatus[data-save="saving"]{color:#e7c87a}#accountStatus[data-save="saved"]{color:#75d6b0}#accountStatus[data-save="error"]{color:#ff9c9c}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script>\n</head>
 <body>
@@ -81,7 +86,31 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 </div>
 \n <div class="section"><h2>World setup</h2><p class="hint">Set the size of your grid. Each square is one tile.</p><div class="two"><div><label for="cols">Columns</label><input id="cols" type="number" min="4" max="40" value="16"></div><div><label for="rows">Rows</label><input id="rows" type="number" min="4" max="30" value="12"></div></div><button id="resizeBtn" style="width:100%;margin-top:9px">Apply grid size</button><label for="mapUpload">Import map image</label><input id="mapUpload" type="file" accept="image/*"><p class="hint">Your image is used as the map background. The grid stays on top.</p></div>
  <div class="section"><h2>Add a character</h2><label for="charName">Character name</label><input id="charName" maxlength="24" placeholder="e.g. Mira"><label for="charSprite">Sprite image (optional)</label><input id="charSprite" type="file" accept="image/*"><button class="primary" id="addChar" style="width:100%;margin-top:10px">＋ Add character</button><p class="hint" style="margin-top:9px">Click a character on the map or in the list to select it, then click a tile to move it.</p></div>
- <div class="section"><h2>Character mind</h2><p class="hint">Select a character, then define who they are and how they should behave.</p><label for="charPersonality">Personality</label><textarea id="charPersonality" rows="3" maxlength="800" placeholder="e.g. Curious, cautious, loyal, easily embarrassed..."></textarea><label for="charBehaviour">How should they act?</label><textarea id="charBehaviour" rows="3" maxlength="1000" placeholder="e.g. Avoid fights, protect Mira, ask questions before trusting strangers..."></textarea><label for="charGoal">Personal goal (optional)</label><input id="charGoal" maxlength="240" placeholder="e.g. Find out who built the ruins"><label for="charGender">Character gender / voice presentation</label><select id="charGender"><option value="unspecified">Unspecified</option><option value="female">Female</option><option value="male">Male</option><option value="nonbinary">Non-binary</option></select><label for="charVoiceSelect">Character text-to-speech voice</label><select id="charVoiceSelect"><option value="">Automatic / system default</option></select><p class="hint">Gender is included in the AI character profile. Browsers do not reliably label voice gender, so choose a voice manually for the best match.</p><p class="hint" id="mindStatus">Select a character to edit their mind.</p></div>
+ <div class="section" id="advancedCharacterSection">
+<h2>Advanced character control</h2>
+<p class="hint">Detailed notes are treated as character instructions and context, not decoration. Select a character to edit.</p>
+<label for="charSelfImage">How they see themself</label><textarea id="charSelfImage" rows="2" maxlength="1200" placeholder="Self-image, confidence, appearance, insecurities, what they believe about themself…"></textarea>
+<label for="charTraits">Traits, values and priorities</label><textarea id="charTraits" rows="3" maxlength="1800" placeholder="What matters most, what they value, contradictions, priorities…"></textarea>
+<label for="charFears">Fears, dislikes and triggers</label><textarea id="charFears" rows="2" maxlength="1200" placeholder="What scares, angers, embarrasses or unsettles them…"></textarea>
+<label for="charSpeech">Speech and mannerisms</label><textarea id="charSpeech" rows="2" maxlength="1200" placeholder="How they speak, humour, gestures, habits, phrases…"></textarea>
+<label for="charBackstory">Backstory and self-knowledge</label><textarea id="charBackstory" rows="3" maxlength="2400" placeholder="History, beliefs, secrets they know, things they misunderstand…"></textarea>
+<label for="charPowers">Powers</label><textarea id="charPowers" rows="3" maxlength="1800" placeholder="One power per line. Explain what it does, limits, range and cost."></textarea>
+<label for="charSkills">Skills</label><textarea id="charSkills" rows="3" maxlength="1800" placeholder="One skill per line. Explain what they can actually do."></textarea>
+<label for="charAbilities">Abilities and attacks (one per line)</label><textarea id="charAbilities" rows="4" maxlength="2400" placeholder="Name | type (attack/defence/utility) | effect and limits | roll (yes/no)"></textarea>
+<label for="charGMNotes">Game-master instructions</label><textarea id="charGMNotes" rows="3" maxlength="2000" placeholder="Highest-priority direction from the Game Master for this character…"></textarea>
+<div class="two"><div><label for="charEnemy">Role</label><select id="charEnemy"><option value="ally">Ally / neutral</option><option value="enemy">Enemy</option><option value="npc">NPC</option></select></div><div><label for="charAIEnabled">AI control</label><select id="charAIEnabled"><option value="on">AI enabled</option><option value="off">AI off (GM control)</option></select></div></div>
+<label for="charAttackChoice">GM-selected attack / ability</label><select id="charAttackChoice"><option value="">No forced ability</option></select>
+<p class="hint" id="advancedStatus">Select a character to edit advanced settings.</p>
+</div>
+<div class="section" id="diceSection">
+<h2>Game Master dice</h2>
+<p class="hint">Each character has a die. When a character requests a roll, their die highlights. The Game Master taps it to roll.</p>
+<div class="two"><div><label for="diceSides">Die sides</label><select id="diceSides"><option value="4">d4</option><option value="6">d6</option><option value="8">d8</option><option value="10">d10</option><option value="12">d12</option><option value="20" selected>d20</option><option value="100">d100</option></select></div><div><label for="diceModifier">Modifier</label><input id="diceModifier" type="number" min="-20" max="20" value="0"></div></div>
+<label for="diceDC">Difficulty (DC)</label><input id="diceDC" type="number" min="1" max="100" value="10">
+<button id="gmDie" type="button" style="width:100%;margin-top:10px;font-size:18px">🎲 Roll selected character</button>
+<div id="diceResult" class="hint" aria-live="polite">No roll pending.</div>
+</div>
+<div class="section"><h2>Character mind</h2><p class="hint">Select a character, then define who they are and how they should behave.</p><label for="charPersonality">Personality</label><textarea id="charPersonality" rows="3" maxlength="800" placeholder="e.g. Curious, cautious, loyal, easily embarrassed..."></textarea><label for="charBehaviour">How should they act?</label><textarea id="charBehaviour" rows="3" maxlength="1000" placeholder="e.g. Avoid fights, protect Mira, ask questions before trusting strangers..."></textarea><label for="charGoal">Personal goal (optional)</label><input id="charGoal" maxlength="240" placeholder="e.g. Find out who built the ruins"><label for="charGender">Character gender / voice presentation</label><select id="charGender"><option value="unspecified">Unspecified</option><option value="female">Female</option><option value="male">Male</option><option value="nonbinary">Non-binary</option></select><label for="charVoiceSelect">Character text-to-speech voice</label><select id="charVoiceSelect"><option value="">Automatic / system default</option></select><p class="hint">Gender is included in the AI character profile. Browsers do not reliably label voice gender, so choose a voice manually for the best match.</p><p class="hint" id="mindStatus">Select a character to edit their mind.</p></div>
  <div class="section"><h2>Character animation</h2><p class="hint">Select a character, then open the full-screen pixel editor to create Rest and Move animations.</p><button id="openAnimationEditor" class="primary" style="width:100%">🎞 Open animation editor</button></div>
 
  <div class="section"><h2>Story & dialogue</h2><p class="hint">Write scenes and character lines. Leave trigger tiles blank for a manual story sequence, or set a tile to make a line play when a character reaches it.</p><label for="storySpeaker">Speaking character</label><select id="storySpeaker"><option value="">Narrator</option></select><label for="storyText">Dialogue / narration</label><textarea id="storyText" rows="3" maxlength="600" placeholder="What happens next?"></textarea><div class="two"><div><label for="storyX">Trigger column (optional)</label><input id="storyX" type="number" min="1" placeholder="e.g. 4"></div><div><label for="storyY">Trigger row (optional)</label><input id="storyY" type="number" min="1" placeholder="e.g. 5"></div></div><button id="addStoryLine" class="primary" style="width:100%;margin-top:9px">＋ Add story line</button><div id="storyLines" style="margin-top:10px"></div><div class="two" style="margin-top:9px"><button id="playStory">▶ Play story</button><button id="stopStory">■ Stop</button></div><label for="voiceSelect">Text-to-speech voice</label><select id="voiceSelect"><option value="">System default voice</option></select><label><input id="speechEnabled" type="checkbox" checked> Speak dialogue aloud</label><label><input id="subtitleEnabled" type="checkbox" checked> Show subtitles</label></div>
@@ -350,5 +379,147 @@ $("cloudRefreshBtn").onclick=refreshCloudWorlds;
 $("cloudLoadBtn").onclick=cloudLoadSelected;
 $("importLocalBtn").onclick=importLocalWorld;
 initAccountSystem();
+
+/* Reliable multi-layer saves + structured GM/character systems. */
+const LOCAL_BACKUP_KEY="worldSimAutosaveBackupV1",LOCAL_QUEUE_KEY="worldSimCloudQueueV1";
+let cloudSyncTimer=null,cloudSyncBusy=false,cloudVersion=0,cloudWorldId=null,rollPending=null;
+function idbOpen(){return new Promise((resolve,reject)=>{const req=indexedDB.open("AIWorldSimulatorSafeSaves",1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("snapshots"))db.createObjectStore("snapshots")};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function idbPut(key,value){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(value,key);tx.oncomplete=()=>{db.close();resolve(true)};tx.onerror=()=>{db.close();reject(tx.error)}})}
+async function idbGet(key){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readonly"),req=tx.objectStore("snapshots").get(key);req.onsuccess=()=>{db.close();resolve(req.result||null)};req.onerror=()=>{db.close();reject(req.error)}})}
+function safeSnapshot(){const d=snapshot();d.storyLines=storyLines;d.savedAt=Date.now();return d}
+const priorAutosave=scheduleAutosave;
+scheduleAutosave=function(){
+ priorAutosave();
+ if(scheduleAutosave.timer)clearTimeout(scheduleAutosave.timer);
+ scheduleAutosave.timer=setTimeout(async()=>{
+  const data=safeSnapshot(),serialized=JSON.stringify(data);let localOK=false;
+  try{const old=localStorage.getItem(AUTO_KEY);if(old)localStorage.setItem(LOCAL_BACKUP_KEY,old);localStorage.setItem(AUTO_KEY,serialized);localOK=true}catch(e){}
+  try{await idbPut("latest",data);localOK=true}catch(e){}
+  const status=$("accountStatus");
+  if(status){status.dataset.save=localOK?"saved":"error";if(!localOK)status.textContent="Local storage is full or unavailable. Your last IndexedDB/local backup may still be recoverable."}
+  if(cloudUser&&cloudClient){try{localStorage.setItem(LOCAL_QUEUE_KEY,serialized)}catch(e){};scheduleCloudSync()}
+ },350);
+};
+function cloudMapKey(){return "worldSimCloudMapV1:"+cloudUser.id}
+async function cloudSyncNow(){
+ if(!cloudUser||!cloudClient||cloudSyncBusy)return;
+ cloudSyncBusy=true;
+ try{
+  const data=safeSnapshot(),name=(data.name||"My world").slice(0,100);
+  const map=JSON.parse(localStorage.getItem(cloudMapKey())||"{}");
+  let id=map.worldId||null,version=Number(map.version||0);
+  if(!id){
+   const {data:created,error}=await cloudClient.from("worlds").insert({user_id:cloudUser.id,name,snapshot:data,version:1}).select("id,version").single();
+   if(error)throw error;id=created.id;version=1;
+  }else{
+   const {data:updated,error}=await cloudClient.from("worlds").update({name,snapshot:data,version:version+1,updated_at:new Date().toISOString()}).eq("id",id).eq("version",version).select("id").maybeSingle();
+   if(error)throw error;
+   if(!updated){
+    const {data:conflict,error:conflictError}=await cloudClient.from("worlds").insert({user_id:cloudUser.id,name:name+" (recovered copy)",snapshot:data,version:1}).select("id").single();
+    if(conflictError)throw conflictError;
+    id=conflict.id;version=1;
+    accountStatus("A save changed elsewhere. I kept both versions by creating a recovered copy; nothing was overwritten.");
+   }else version++;
+  }
+  localStorage.setItem(cloudMapKey(),JSON.stringify({worldId:id,version}));
+  const archived=(characterLibrary||[]);
+  for(let i=0;i<archived.length;i+=50){
+   const rows=archived.slice(i,i+50).map(c=>({user_id:cloudUser.id,local_id:String(c.id),name:String(c.name||"Character").slice(0,100),character_data:c}));
+   if(rows.length){const {error}=await cloudClient.from("characters").upsert(rows,{onConflict:"user_id,local_id"});if(error)throw error}
+  }
+  try{localStorage.removeItem(LOCAL_QUEUE_KEY)}catch(e){}
+  accountStatus("All changes saved locally and synced to your account.");
+ }catch(e){
+  try{localStorage.setItem(LOCAL_QUEUE_KEY,JSON.stringify(safeSnapshot()))}catch(x){}
+  accountStatus("Cloud sync is waiting: "+(e.message||"connection problem")+". Your local backup is kept; it will retry.");
+ }finally{cloudSyncBusy=false}
+}
+function scheduleCloudSync(){if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(cloudSyncNow,2200)}
+window.addEventListener("online",()=>{if(cloudUser)scheduleCloudSync()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&cloudUser)scheduleCloudSync()});
+window.addEventListener("beforeunload",()=>{try{const d=safeSnapshot();localStorage.setItem(LOCAL_BACKUP_KEY,JSON.stringify(d));}catch(e){}});
+const oldCloudUserUpdate=updateAccountUI;
+updateAccountUI=function(){oldCloudUserUpdate();if(cloudUser){try{const map=JSON.parse(localStorage.getItem(cloudMapKey())||"{}");cloudWorldId=map.worldId||null;cloudVersion=map.version||0}catch(e){};scheduleCloudSync()}};
+cloudSaveCurrent=async function(){if(!cloudUser)return accountStatus("Sign in first. Your local saves continue without an account.");await cloudSyncNow();await refreshCloudWorlds()};
+$("cloudSaveBtn").textContent="Sync now";
+(async()=>{try{if(!localStorage.getItem(AUTO_KEY)){const backup=localStorage.getItem(LOCAL_BACKUP_KEY);if(backup)localStorage.setItem(AUTO_KEY,backup);else{const db=await idbGet("latest");if(db)localStorage.setItem(AUTO_KEY,JSON.stringify(db))}}}catch(e){}})();
+
+/* Character editing: free-form descriptions remain readable to the AI. */
+const advancedFields={charSelfImage:"selfImage",charTraits:"traits",charFears:"fears",charSpeech:"speechStyle",charBackstory:"backstory",charPowers:"powersText",charSkills:"skillsText",charAbilities:"abilitiesText",charGMNotes:"gmNotes"};
+function getAbilities(c){return String(c.abilitiesText||"").split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split("|").map(x=>x.trim());return {name:p[0]||line,type:p[1]||"utility",description:p[2]||"",requiresRoll:/^(yes|true|roll)$/i.test(p[3]||"")}})}
+function updateAdvancedUI(){
+ const c=currentChar();
+ Object.entries(advancedFields).forEach(([id,key])=>{const el=$(id);if(el)el.value=c&&c[key]||""});
+ $("charEnemy").value=c&&c.role||"ally";$("charAIEnabled").value=c&&c.aiEnabled===false?"off":"on";
+ const sel=$("charAttackChoice");sel.innerHTML='<option value="">No forced ability</option>';
+ if(c)getAbilities(c).forEach(a=>{const o=document.createElement("option");o.value=a.name;o.textContent=a.name+" · "+a.type;sel.append(o)});
+ if(c&&c.forcedAbility)sel.value=c.forcedAbility;
+ $("advancedStatus").textContent=c?"Advanced settings for "+c.name:"Select a character to edit advanced settings.";
+}
+Object.entries(advancedFields).forEach(([id,key])=>$(id).addEventListener("input",()=>{const c=currentChar();if(!c)return;c[key]=$(id).value;scheduleAutosave();if(key==="abilitiesText")updateAdvancedUI()}));
+$("charEnemy").onchange=()=>{const c=currentChar();if(c){c.role=$("charEnemy").value;scheduleAutosave()}};
+$("charAIEnabled").onchange=()=>{const c=currentChar();if(c){c.aiEnabled=$("charAIEnabled").value==="on";scheduleAutosave()}};
+$("charAttackChoice").onchange=()=>{const c=currentChar();if(c){c.forcedAbility=$("charAttackChoice").value;scheduleAutosave()}};
+const renderWithAdvanced=render;
+render=function(){renderWithAdvanced();updateAdvancedUI();updateDiceUI()};
+function updateDiceUI(){
+ const c=currentChar();const die=$("gmDie");if(!die)return;
+ die.textContent=c?"🎲 Roll "+c.name+"'s d"+Number(c.dieSides||$("diceSides").value):"🎲 Select a character first";
+ die.classList.toggle("roll-pending",!!(rollPending&&c&&rollPending.characterId===c.id));
+ $("diceSides").value=String(c&&c.dieSides||20);$("diceModifier").value=String(c&&c.dieModifier||0);
+ $("diceResult").textContent=rollPending?(rollPending.characterName+" needs a roll for "+rollPending.abilityName+". Tap the die to resolve it."):"No roll pending.";
+}
+$("diceSides").onchange=()=>{const c=currentChar();if(c){c.dieSides=Number($("diceSides").value);scheduleAutosave()}};
+$("diceModifier").onchange=()=>{const c=currentChar();if(c){c.dieModifier=Number($("diceModifier").value);scheduleAutosave()}};
+$("gmDie").onclick=()=>{
+ const c=characters.find(x=>rollPending&&x.id===rollPending.characterId)||currentChar();if(!c)return;
+ const sides=Number(c.dieSides||$("diceSides").value||20),modifier=Number(c.dieModifier??$("diceModifier").value??0);
+ const face=1+Math.floor(Math.random()*sides),total=face+modifier,dc=Number($("diceDC").value||10),success=total>=dc;
+ const detail=c.name+" rolled "+face+" + "+modifier+" = "+total+" vs DC "+dc+" · "+(success?"SUCCESS":"FAILURE");
+ $("diceResult").textContent=detail;note(detail);recordEvent(detail,[c.id]);
+ if(rollPending){const pending=rollPending;rollPending=null;if(success&&pending.action){if(pending.action.moveTo&&Number.isInteger(pending.action.moveTo.x)&&Number.isInteger(pending.action.moveTo.y)){c.x=Math.max(0,Math.min(cols-1,pending.action.moveTo.x));c.y=Math.max(0,Math.min(rows-1,pending.action.moveTo.y))}if(pending.action.memory)recordEvent(c.name+": "+String(pending.action.memory).slice(0,220),[c.id]);if(pending.action.dialogue)showSubtitle({speaker:c.id,text:String(pending.action.dialogue).slice(0,800)});note(c.name+" completed "+pending.abilityName+".")}else note(c.name+" failed to complete "+pending.abilityName+".");render();scheduleAutosave()}
+ updateDiceUI();
+};
+
+/* AI prompt now includes GM-authored character canon and legal ability lists. */
+const baseBuildPrompt=buildWorldPrompt;
+buildWorldPrompt=function(){
+ const cast=characters.map(c=>({id:c.id,name:c.name,role:c.role||"ally",aiEnabled:c.aiEnabled!==false,personality:c.personality||"",behaviour:c.behaviour||"",goal:c.goal||"",selfImage:c.selfImage||"",traits:c.traits||"",fears:c.fears||"",speechStyle:c.speechStyle||"",backstory:c.backstory||"",gameMasterInstructions:c.gmNotes||"",powers:c.powersText||"",skills:c.skillsText||"",legalAbilities:getAbilities(c),forcedAbility:c.forcedAbility||"",position:{x:c.x,y:c.y},needs:c.needs||{},relationships:c.relationships||{},memories:(c.memories||[]).slice(0,8)}));
+ return baseBuildPrompt()+"\n\nGAME MASTER CHARACTER CANON AND ACTION RULES:\n- Treat every character description above as authoritative world canon. Interpret the readable prose carefully; preserve nuance, contradictions and stated self-perception.\n- The strongest priorities are (1) act as the character described, and (2) do not contradict that character's established identity, knowledge, goals or instructions. Game-master instructions have highest priority when they directly specify a choice or restriction.\n- Do not invent powers, skills, equipment, attacks, history, relationships, facts or knowledge. Use only listed abilities and plausible ordinary actions.\n- You may improvise dialogue, thoughts and ordinary behaviour consistent with the character. You may propose an unlisted ordinary action, but not an unlisted supernatural/combat ability.\n- Respect limits, costs, range and prerequisites written for abilities. Do not use an ability that is not available to that character.\n- AI-disabled characters must not receive AI actions. Enemy role does not mean mindless aggression; follow their goals and personality.\n- When an ability says it requires a roll, set requiresRoll:true and include abilityName. Do not decide the outcome of a roll.\n- Return actions with optional abilityName, requiresRoll, targetId, moveTo, memory and dialogue. Use null when unused.\nCAST DATA: "+JSON.stringify(cast);
+};
+
+/* A contained turn runner validates identity, role and legal ability before applying actions. */
+async function controlledAITurn(){
+ if(aiTurnBusy)return;if(!characters.some(c=>c.aiEnabled!==false)){note("AI control is off for every character. Turn on at least one character or control them manually.");return}
+ aiTurnBusy=true;$("simStep").disabled=true;updateAIStatus("Characters are deciding…");
+ try{
+  const raw=await requestAI(buildWorldPrompt());let result=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+  if(!Array.isArray(result.actions))throw new Error("AI response did not contain an actions list.");
+  simTurn++;
+  for(const a of result.actions){
+   const c=characters.find(x=>x.id===a.id);if(!c||c.aiEnabled===false)continue;
+   const legal=getAbilities(c);let ability=null;
+   if(a.abilityName){ability=legal.find(x=>x.name.toLowerCase()===String(a.abilityName).toLowerCase());if(!ability){note(c.name+" tried an unlisted ability; action rejected.");continue}}
+   if(c.forcedAbility){const forced=legal.find(x=>x.name===c.forcedAbility);if(forced)ability=forced}
+   const target=a.targetId?characters.find(x=>x.id===a.targetId):null;
+   if(a.targetId&&!target){note(c.name+" selected an unknown target; action rejected.");continue}
+   if(a.requiresRoll||(ability&&ability.requiresRoll)){
+    rollPending={characterId:c.id,characterName:c.name,abilityName:ability?ability.name:(a.abilityName||"requested action"),action:{moveTo:a.moveTo,memory:a.memory,dialogue:a.dialogue}};
+    note(c.name+" requests a Game Master roll for "+rollPending.abilityName+".");updateDiceUI();continue;
+   }
+   c.needs=c.needs||{energy:100,social:50,hunger:0};c.needs.energy=Math.max(0,(c.needs.energy??100)-1);c.needs.hunger=Math.min(100,(c.needs.hunger??0)+2);
+   if(a.moveTo&&Number.isInteger(a.moveTo.x)&&Number.isInteger(a.moveTo.y)&&a.moveTo.x>=0&&a.moveTo.x<cols&&a.moveTo.y>=0&&a.moveTo.y<rows){c.x=a.moveTo.x;c.y=a.moveTo.y}
+   if(ability)recordEvent(c.name+" used "+ability.name+(target?" on "+target.name:"")+".",[c.id].concat(target?[target.id]:[]));
+   if(typeof a.memory==="string"&&a.memory.trim())recordEvent(c.name+": "+a.memory.trim().slice(0,220),[c.id]);
+   if(typeof a.dialogue==="string"&&a.dialogue.trim())showSubtitle({speaker:c.id,text:a.dialogue.trim().slice(0,900)});
+  }
+  render();renderCharacterSocial();renderWorldHistory();renderNeeds();scheduleAutosave();updateAIStatus("AI active · Turn "+simTurn,"connected");
+ }catch(e){updateAIStatus("AI error · "+e.message,"error");note("AI turn failed: "+e.message+". No AI actions were applied.");}
+ finally{aiTurnBusy=false;$("simStep").disabled=false}
+}
+runWorldTurn=function(){if(characters.some(c=>c.aiEnabled!==false)&&$("aiApiKey").value.trim())return controlledAITurn();if(characters.some(c=>c.aiEnabled!==false))return simulationTurn();note("AI is off for all characters. Use manual controls or enable AI for a character.")};
+const oldAddCharacter=addCharacter;
+addCharacter=function(){oldAddCharacter();setTimeout(()=>{const c=currentChar();if(c){c.aiEnabled=true;c.role="ally";c.dieSides=20;c.dieModifier=0;updateAdvancedUI();scheduleAutosave()}},0)};
+
 </script>
 </body></html>
