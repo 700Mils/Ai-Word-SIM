@@ -32,3 +32,10 @@ jobs:
         run: python export_onnx.py --checkpoint /tmp/motion_model.pt --output /tmp/motion_model.onnx
       - name: Verify exported model
         run: test -s /tmp/motion_model.onnx
+      - name: Publish trained model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-motion-lab-onnx
+          path: /tmp/motion_model.onnx
+          if-no-files-found: error
+          retention-days: 30
