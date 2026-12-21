@@ -37,7 +37,8 @@
 <h2>Character rig · Independent transparent layers</h2>
 <p class="hint">Import a character split into transparent PNG parts (for example: head, torso, upper arms, forearms and legs). Position and rotate each part independently, then generate editable animation frames. This is a manual layered rig, not automatic AI segmentation.</p>
 <input id="rigPartUpload" type="file" accept="image/png,image/webp,image/*" multiple hidden>
-<button id="rigImportParts" class="primary" style="width:100%">＋ Import transparent character parts</button>
+<div class="two"><button id="rigImportParts" class="primary">＋ Import separate parts</button><button id="rigAutoSeparate">✦ Auto-separate transparent PNG</button></div>
+<p class="note">Auto-separation detects disconnected opaque regions in a transparent image. It cannot split touching/overlapping limbs or infer hidden joints; those still need manual editing.</p>
 <label for="rigSelectedPart">Selected body part</label><select id="rigSelectedPart" disabled><option>No parts imported</option></select>
 <div class="two"><div><label for="rigPartX">X position</label><input id="rigPartX" type="number" value="0" step="1" disabled></div><div><label for="rigPartY">Y position</label><input id="rigPartY" type="number" value="0" step="1" disabled></div></div>
 <label for="rigPartRotation">Rotation (degrees)</label><input id="rigPartRotation" type="range" min="-180" max="180" value="0" disabled>
