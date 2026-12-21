@@ -68,7 +68,7 @@ def generate_sprites(prompt, resolution=32, count=4, seed=1, steps=None, guidanc
         update_state(generating=True, message=f"Generating {count} AI variations locally…", progress=0)
         try:
             for index in range(count):
-            update_state(message=f"Generating AI variation {index + 1} of {count}…", progress=round(index / count * 100))
+                update_state(message=f"Generating AI variation {index + 1} of {count}…", progress=round(index / count * 100))
                 generator = torch.Generator(device="cpu").manual_seed(seed + index)
                 with torch.inference_mode():
                     output = pipe(prompt=text_prompt, height=resolution, width=resolution,
