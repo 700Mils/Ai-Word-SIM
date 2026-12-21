@@ -12,7 +12,7 @@ try{
  await page.locator("#rigPartUpload").setInputFiles([{name:"torso.png",mimeType:"image/png",buffer:Buffer.from(partData,"base64")},{name:"arm.png",mimeType:"image/png",buffer:Buffer.from(partData,"base64")}]);
  await page.waitForFunction(()=>window.AICharacterRig?.getParts().length===2);
  assert.equal(await page.locator("#rigSelectedPart option").count(),2);
- await page.locator("#rigPartRotation").fill("45");
+ await page.locator("#rigPartRotation").evaluate(el=>{el.value="45";el.dispatchEvent(new Event("input",{bubbles:true}))});
  assert.equal(await page.evaluate(()=>window.AICharacterRig.getParts()[1].rotation),45);
  await page.locator("#rigMotion").selectOption("walk");
  await page.locator("#rigFrameCount").selectOption("24");
