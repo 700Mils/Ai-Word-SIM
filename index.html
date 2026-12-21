@@ -440,7 +440,21 @@ const oldCloudUserUpdate=updateAccountUI;
 updateAccountUI=function(){oldCloudUserUpdate();if(cloudUser){try{const map=JSON.parse(localStorage.getItem(cloudMapKey())||"{}");cloudWorldId=map.worldId||null;cloudVersion=map.version||0}catch(e){};scheduleCloudSync()}};
 cloudSaveCurrent=async function(){if(!cloudUser)return accountStatus("Sign in first. Your local saves continue without an account.");await cloudSyncNow();await refreshCloudWorlds()};
 $("cloudSaveBtn").textContent="Sync now";
-(async()=>{try{if(!localStorage.getItem(AUTO_KEY)){const backup=localStorage.getItem(LOCAL_BACKUP_KEY);if(backup){localStorage.setItem(AUTO_KEY,backup);restoreAutosave();sizeBoard();render()}else{const db=await idbGet("latest");if(db){localStorage.setItem(AUTO_KEY,JSON.stringify(db));restoreAutosave();sizeBoard();render()}}}}catch(e){}})();
+async function restoreSafeSnapshot(){
+ let data=null;
+ try{data=JSON.parse(localStorage.getItem(AUTO_KEY)||"null")}catch(e){}
+ if(!data)try{data=JSON.parse(localStorage.getItem(LOCAL_BACKUP_KEY)||"null")}catch(e){}
+ if(!data)try{data=await idbGet("latest")}catch(e){}
+ if(!data)return;
+ try{localStorage.setItem(AUTO_KEY,JSON.stringify(data))}catch(e){}
+ cols=data.cols||16;rows=data.rows||12;characters=Array.isArray(data.characters)?data.characters:[];
+ characters.forEach(c=>{c.needs=c.needs||{energy:100,social:50,hunger:0};c.relationships=c.relationships||{};c.memories=c.memories||[];c.health=c.health??100;c.defense=c.defense||0;c.role=c.role||"ally";c.aiEnabled=c.aiEnabled!==false;c.dieSides=c.dieSides||20;c.dieModifier=c.dieModifier||0});
+ if(Array.isArray(data.characterLibrary)){characterLibrary=data.characterLibrary;try{localStorage.setItem(LIBRARY_KEY,JSON.stringify(characterLibrary))}catch(e){}}
+ mapData=data.mapData||"";$("mapImage").src=mapData;$("campaignName").value=data.name||"Recovered world";$("log").innerHTML=data.log||"";
+ storyLines.splice(0,storyLines.length,...(data.storyLines||[]));simTurn=data.turn||0;eventHistory=data.events||[];activeCampaign="autosave";
+ renderStoryLines();sizeBoard();render();renderWorldHistory();renderLibrary();renderCharacterSocial();renderNeeds();
+}
+restoreSafeSnapshot();
 
 /* Character editing: free-form descriptions remain readable to the AI. */
 const advancedFields={charSelfImage:"selfImage",charTraits:"traits",charFears:"fears",charSpeech:"speechStyle",charBackstory:"backstory",charPowers:"powersText",charSkills:"skillsText",charAbilities:"abilitiesText",charGMNotes:"gmNotes"};
