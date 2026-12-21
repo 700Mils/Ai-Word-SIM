@@ -7,6 +7,9 @@ This guide describes the current implementation in `index.html`. The app is stil
 - `index.html` — page markup, styling, and simulator logic.
 - `README.md` — project overview and quick navigation.
 - `docs/CODE_MAP.md` — this detailed source map.
+- `ai-art-studio.html` — standalone AI Art Studio; the simulator embeds this same page in an overlay.
+- `ai-art-engine.js` — shared AI generation, image editing, pixel editing, animation-frame, GIF, spritesheet, and IndexedDB project logic.
+- `studio.html` — backwards-compatible redirect to the shared AI Art Studio.
 
 ## JavaScript sections
 
@@ -25,6 +28,10 @@ Search for the exact numbered banner in `index.html` (Ctrl+F).
 | `09. CHARACTER ABILITIES AND ADVANCED EDITOR` | Ability description interpretation, ability effects and advanced character UI | `getAbilities`, `abilityDamage`, `applyAbility`, `updateAdvancedUI` |
 | `10. DICE AND CHARACTER ACTION CONTROL` | Dice queue, roll UI, modifiers and controlled AI turn handling | `queueRoll`, `updateDiceUI`, `controlledAITurn` |
 | `11. BATTLE MODE` | Battle teams, combat log, dialogue, HP, battle display, rolls and turns | `battleTeams`, `battleLog`, `battleRefresh`, `battleOpen`, `battleRoll`, `battleApply`, `battleFellowTurn` |
+
+## AI Art Studio
+
+The **AI Art Studio** button in the simulator opens `ai-art-studio.html` in an iframe overlay. The same page is also available directly as a standalone app. Both use the one shared `ai-art-engine.js` file; there are not two separate copies of the generator. It supports image generation, image-to-image editing, pixel brush/eraser edits, multi-frame animation generation, PNG export, GIF export, spritesheet export, and IndexedDB project storage. Image API requests require a user-provided OpenAI API key and may incur separate API charges.
 
 ## Styling and page layout
 
