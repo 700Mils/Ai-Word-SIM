@@ -244,6 +244,22 @@
         $("localPixelStatus").textContent = error.message || "Could not generate this sprite.";
       }
     });
+    $("localPixelAnimationBtn")?.addEventListener("click", () => {
+      const prompt = $("localPixelPrompt").value.trim();
+      const width = Number($("localPixelWidth").value) || 64;
+      const height = Number($("localPixelHeight").value) || 64;
+      const seed = Number($("localPixelSeed").value) || hash(prompt);
+      const frames = Math.max(2, Math.min(8, Number($("localPixelFrames").value) || 4));
+      const action = $("localPixelAction")?.value || inferAction(prompt);
+      try {
+        const sequence = generateAnimation({ prompt, width, height, seed, action, frames });
+        window.AIArtEngine.loadLocalFrames(sequence);
+        $("localPixelAnimate").checked = true;
+        $("localPixelStatus").textContent = "Generated " + frames + " " + action + " frames locally. No API, account or credits used.";
+      } catch (error) {
+        $("localPixelStatus").textContent = error.message || "Could not generate animation.";
+      }
+    });
     $("localPixelVariationBtn").addEventListener("click", () => {
       const prompt = $("localPixelPrompt").value.trim();
       $("localPixelSeed").value = String((Number($("localPixelSeed").value) || hash(prompt)) + 1);
