@@ -5,6 +5,8 @@ on:
       - "ai-art-studio.html"
       - "ai-art-engine.js"
       - "local-pixel-ai.js"
+      - "tessera-model.js"
+      - "index.html"
       - "vendor/**"
       - "tests/art-studio.browser.mjs"
       - ".github/workflows/art-studio-tests.yml"
