@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
 const page = await browser.newPage({ acceptDownloads: true });
 const pageErrors = [];
+const paidApiRequests = [];
 page.on("pageerror", error => pageErrors.push(error.message));
+page.on("request", request => {
+  if (/api\\.openai\\.com|replicate\\.com|stability\\.ai|runwayml\\.com/i.test(request.url())) paidApiRequests.push(request.url());
+});
 try {
   await page.goto("http://127.0.0.1:4173/ai-art-studio.html", { waitUntil: "domcontentloaded", timeout: 45000 });
   await page.locator("#artStatus").waitFor();
@@ -112,6 +116,7 @@ try {
   assert.equal(await page.locator(".character").count(), afterNewCharacter, "sending to selected character should not create a duplicate");
 
   assert.deepEqual(pageErrors, [], "browser must not report uncaught JavaScript errors");
+  assert.deepEqual(paidApiRequests, [], "creative workflow must not call paid generation APIs");
   console.log("PASS: editor boot, drawing, duplicate frame, onion skin, playback stop, autosave recovery, project save/reload, PNG/GIF/spritesheet exports, simulator character import.");
 } finally {
   await browser.close();
