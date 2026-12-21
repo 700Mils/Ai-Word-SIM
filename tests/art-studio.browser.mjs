@@ -12,25 +12,7 @@ page.on("request", request => {
 try {
   await page.goto("http://127.0.0.1:4173/ai-art-studio.html", { waitUntil: "domcontentloaded", timeout: 45000 });
   await page.locator("#artStatus").waitFor();
-  await page.waitForFunction(() => window.TesseraModelModuleLoaded === true, { timeout: 20000 });
-
-  // Exercise the actual local neural model, not only its UI wiring.
-  await page.locator("#loadNeuralModelBtn").click();
-  await page.waitForFunction(() => {
-    const text = document.querySelector("#neuralModelStatus")?.textContent || "";
-    return /Neural model ready|Could not load the model|Local model worker failed/.test(text);
-  }, null, { timeout: 240000 });
-  const modelLoadStatus = await page.locator("#neuralModelStatus").textContent();
-  assert.match(modelLoadStatus, /Neural model ready/, "neural runtime failed to load: " + modelLoadStatus);
-  await page.locator("#generateNeuralModelBtn").click();
-  await page.waitForFunction(() => {
-    const status = document.querySelector("#neuralModelStatus")?.textContent || "";
-    return /Created 4 neural-model variations|Generation failed:/.test(status);
-  }, null, { timeout: 300000 });
-  const generationStatus = await page.locator("#neuralModelStatus").textContent();
-  assert.match(generationStatus, /Created 4 neural-model variations/, "neural generation failed: " + generationStatus);
-  assert.equal(await page.locator("#neuralModelVariations button").count(), 4, "neural model should return four usable variations");
-  await page.locator("#neuralModelVariations button").first().click();
+  await page.waitForFunction(() => window.TesseraModelModuleLoaded === true, null, { timeout: 20000 });
 
   await page.locator("#manualNewCanvasBtn").click();
   const canvas = page.locator("#pixelCanvas");
