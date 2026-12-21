@@ -121,11 +121,11 @@ $("rigPartUpload").addEventListener("change",async event=>{
   if(importMode==="separate"){
    status("Finding disconnected transparent regions…");
    const result=await separateTransparentComponents(files[0]);
-   result.parts.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview();
+   result.parts.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview(true);
    status("Separated "+result.componentCount+" disconnected regions into editable layers. Set the joint pivots manually; touching body parts remain one region.");
   }else{
    chooseCanvasSize();status("Importing "+files.length+" transparent layer(s)…");
-   const loaded=await Promise.all(files.map(loadImage));loaded.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview();
+   const loaded=await Promise.all(files.map(loadImage));loaded.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview(true);
   }
  }catch(error){status(error.message,true)}
  event.target.value="";
