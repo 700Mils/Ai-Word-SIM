@@ -6,7 +6,7 @@
 </style>
 <script src="./vendor/gif.js"></script>
 </head><body>
-<header><div class="brand">✦ AI Art Studio <small>One shared creative engine · standalone and inside AI World Simulator</small></div><div class="header-actions"><button id="sendArtToSim" class="primary" hidden>↗ Send to simulator</button><a id="backSimLink" href="./index.html">← Back to simulator</a></div></header>
+<header><div class="brand">✦ AI Art Studio <small>One shared creative engine · standalone and inside AI World Simulator</small></div><div class="header-actions"><select id="simCharacterTarget" aria-label="Simulator character target" hidden style="max-width:190px"><option value="selected">Selected character</option><option value="new">Create new character</option></select><button id="sendArtToSim" class="primary" hidden>↗ Send to simulator</button><a id="backSimLink" href="./index.html">← Back to simulator</a></div></header>
 <main class="layout">
 <section class="panel">
 <h2>Free local sprite tools · No API or credits</h2><p class="hint">The quick generator below is procedural artwork, not a trained AI model; it is useful for rough placeholders but cannot reliably reproduce detailed character descriptions. For a trained model, use the experimental neural model below. The drawing and frame editor works locally with no account, API key, subscription or credits.</p><label for="localPixelPrompt">Describe your sprite</label><textarea id="localPixelPrompt" placeholder="A forest elf knight with a green cloak, silver sword and glowing eyes…"></textarea><div class="two"><div><label for="localPixelWidth">Width</label><select id="localPixelWidth"><option>32</option><option selected>64</option><option>96</option><option>128</option></select></div><div><label for="localPixelHeight">Height</label><select id="localPixelHeight"><option>32</option><option selected>64</option><option>96</option><option>128</option></select></div></div><div class="two"><div><label for="localPixelSeed">Variation seed</label><input id="localPixelSeed" type="number" value="1"></div><div><label for="localPixelFrames">Animation frames</label><select id="localPixelFrames"><option>2</option><option selected>4</option><option>6</option><option>8</option></select></div></div><label for="localPixelAction">Animation movement</label><select id="localPixelAction"><option value="walking">Walking</option><option value="running">Running</option><option value="jumping">Jumping</option><option value="flying">Flying / wing flaps</option><option value="attacking">Attacking</option><option value="waving">Waving</option><option value="dancing">Dancing</option><option value="idle">Idle / breathing</option></select><label><input id="localPixelAnimate" type="checkbox" style="width:auto"> Also create experimental procedural motion frames (may distort the design)</label><div class="two" style="margin-top:8px"><button class="primary" id="localPixelGenerateBtn">Create rough placeholder</button><button id="localPixelVariationBtn">New variation</button></div><button id="localPixelAnimationBtn" style="width:100%;margin-top:8px">▶ Generate experimental basic motion</button><p class="status" id="localPixelStatus" role="status" aria-live="polite">Ready — this generator does not call a paid API.</p><p class="status" id="artStatus" role="status" aria-live="polite"></p>
@@ -35,8 +35,23 @@
  const embedded=window.parent!==window;
  const send=document.getElementById("sendArtToSim");
  const back=document.getElementById("backSimLink");
- if(!embedded){send.hidden=true;return}
- send.hidden=false;back.hidden=true;
+ const target=document.getElementById("simCharacterTarget");
+ if(!embedded){send.hidden=true;target.hidden=true;return}
+ send.hidden=false;back.hidden=true;target.hidden=false;
+ window.addEventListener("message",event=>{
+  if(event.origin!==location.origin||event.source!==window.parent)return;
+  const data=event.data;
+  if(!data||data.type!=="AI_ART_STUDIO_CONTEXT"||!Array.isArray(data.characters))return;
+  const previous=target.value;
+  target.replaceChildren();
+  const selectedOption=document.createElement("option");selectedOption.value="selected";selectedOption.textContent="Selected character";target.append(selectedOption);
+  data.characters.forEach(character=>{
+   const option=document.createElement("option");option.value=character.id;option.textContent=character.name||"Unnamed character";target.append(option);
+  });
+  const create=document.createElement("option");create.value="new";create.textContent="Create new character";target.append(create);
+  target.value=[...target.options].some(option=>option.value===previous)?previous:(data.selectedId||"selected");
+  if(!data.characters.length)target.value="new";
+ });
  function imageData(src,maxSide){
   return new Promise((resolve,reject)=>{
    const img=new Image();img.onload=()=>{
@@ -64,7 +79,8 @@
     width:active.width,
     height:active.height,
     delay:Number(document.getElementById("frameDelay")?.value)||180,
-    name:document.getElementById("projectName")?.value||"Studio sprite"
+    name:document.getElementById("projectName")?.value||"Studio sprite",
+    targetId:target.value
    },location.origin);
    document.getElementById("artStatus").textContent="Sent to AI World Simulator.";
   }catch(e){document.getElementById("artStatus").textContent=e.message}
