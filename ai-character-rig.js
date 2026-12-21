@@ -124,7 +124,7 @@ function render(phase=0,motion="idle",animate=false){
  });
  return c;
 }
-function preview(){if(!parts.length)return;const c=render();window.AIArtEngine.loadLocalImage(c.toDataURL("image/png"));status(parts.length+" layers composed. Set each pivot at its joint, then choose a motion.");}
+function preview(commit=false){if(!parts.length)return;const url=render().toDataURL("image/png");if(commit)window.AIArtEngine.loadLocalImage(url);else if(window.AIArtEngine.previewLocalImage)window.AIArtEngine.previewLocalImage(url);else window.AIArtEngine.loadLocalImage(url);if(!commit)window.AIArtEngine.touchProject?.();status(parts.length+" layers composed. Set each pivot at its joint, then choose a motion.");}
 $("rigImportParts").addEventListener("click",()=>{importMode="layers";$("rigPartUpload").click()});
 $("rigAutoSeparate").addEventListener("click",()=>{importMode="separate";$("rigPartUpload").click()});
 $("rigPartUpload").addEventListener("change",async event=>{
