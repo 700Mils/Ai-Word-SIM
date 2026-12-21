@@ -100,6 +100,47 @@ function updateManualFrameLabel(){const label=$("manualFrameLabel");if(label)lab
 function selectManualFrame(index){stopManualPlayback();captureManualFrame();if(!state.frames.length)return;state.frameIndex=(index+state.frames.length)%state.frames.length;showImage(state.frames[state.frameIndex]);renderFrames();scheduleAutosave()}
 function addManualFrame(duplicate){stopManualPlayback();captureManualFrame();const canvas=$("pixelCanvas");if(!canvas.width||canvas.hidden){status("Import or open a drawing first.",true);return}const src=duplicate?canvas.toDataURL("image/png"):(()=>{const c=document.createElement("canvas");c.width=canvas.width;c.height=canvas.height;return c.toDataURL("image/png")})();state.frames.splice(state.frameIndex+1,0,src);state.frameIndex++;showImage(src);renderFrames();scheduleAutosave();status(duplicate?"Frame duplicated.":"Blank frame added.")}
 function deleteManualFrame(){stopManualPlayback();if(!state.frames.length)return;if(state.frames.length===1){const c=document.createElement("canvas");c.width=$("pixelCanvas").width||64;c.height=$("pixelCanvas").height||64;state.frames=[c.toDataURL("image/png")];state.frameIndex=0}else{state.frames.splice(state.frameIndex,1);state.frameIndex=Math.min(state.frameIndex,state.frames.length-1)}showImage(state.frames[state.frameIndex]);renderFrames();scheduleAutosave();status("Frame deleted.")}
+async function createStillMotionFrames(){
+ stopManualPlayback();
+ captureManualFrame();
+ const source=state.frames[state.frameIndex]||state.imageUrl;
+ if(!source){status("Draw or import a frame first.",true);return}
+ const button=$("createStillMotionBtn"),motionStatus=$("stillMotionStatus");
+ if(button)button.disabled=true;
+ if(motionStatus)motionStatus.textContent="Preparing your drawing…";
+ try{
+  const image=await preloadAnimationFrame(source);
+  const width=image.naturalWidth,height=image.naturalHeight;
+  const count=Math.max(2,Math.min(12,Number($("stillMotionFrameCount").value)||6));
+  const motion=$("stillMotionType").value||"bounce";
+  const frames=[];
+  for(let i=0;i<count;i++){
+   const phase=(i/count)*Math.PI*2;
+   const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+   const context=canvas.getContext("2d");
+   let x=0,y=0,rotation=0,scale=1;
+   if(motion==="bounce")y=-Math.abs(Math.sin(phase))*height*.09;
+   else if(motion==="float")y=Math.sin(phase)*height*.055;
+   else if(motion==="shake"){x=Math.sin(phase*2)*width*.045;rotation=Math.sin(phase*2)*.035}
+   else if(motion==="pulse")scale=1+Math.sin(phase)*.055;
+   else if(motion==="tilt")rotation=Math.sin(phase)*.11;
+   else if(motion==="walk"){x=Math.sin(phase)*width*.035;y=-Math.abs(Math.sin(phase*2))*height*.055;rotation=Math.sin(phase)*.025}
+   context.translate(width/2+x,height/2+y);
+   context.rotate(rotation);
+   context.scale(scale,scale);
+   context.drawImage(image,-width/2,-height/2,width,height);
+   frames.push(canvas.toDataURL("image/png"));
+  }
+  state.frames=frames;state.frameIndex=0;showImage(frames[0]);renderFrames();scheduleAutosave();
+  const message="Created "+count+" "+motion+" motion frames from your drawing. Preview them, edit individual frames, or export a GIF.";
+  if(motionStatus)motionStatus.textContent=message;
+  status(message);
+ }catch(error){
+  const message="Could not create motion frames: "+(error.message||error);
+  if(motionStatus)motionStatus.textContent=message;
+  status(message,true);
+ }finally{if(button)button.disabled=false}
+}
 function stopManualPlayback(){
  if(manualPlayback){
   if(manualPlayback.timer)clearInterval(manualPlayback.timer);
@@ -203,6 +244,7 @@ function initPixelTools(){
  $("manualAddFrame").onclick=()=>addManualFrame(false);
  $("manualDuplicateFrame").onclick=()=>addManualFrame(true);
  $("manualDeleteFrame").onclick=deleteManualFrame;
+ $("createStillMotionBtn").onclick=createStillMotionFrames;
  $("manualPrevFrame").onclick=()=>selectManualFrame(state.frameIndex-1);
  $("manualNextFrame").onclick=()=>selectManualFrame(state.frameIndex+1);
  $("manualPlayBtn").onclick=toggleManualPlayback;$("manualStopBtn")&&($("manualStopBtn").onclick=stopManualPlayback);$("onionSkinToggle")&&($("onionSkinToggle").onclick=()=>{state.onionSkin=!state.onionSkin;$("onionSkinToggle").textContent="◎ Onion skin: "+(state.onionSkin?"on":"off");$("onionSkinToggle").setAttribute("aria-pressed",String(state.onionSkin));updateOnionSkin()});
