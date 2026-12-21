@@ -111,7 +111,7 @@ async function createStillMotionFrames(){
  try{
   const image=await preloadAnimationFrame(source);
   const width=image.naturalWidth,height=image.naturalHeight;
-  const count=Math.max(2,Math.min(12,Number($("stillMotionFrameCount").value)||6));
+  const count=Math.max(2,Math.min(60,Number($("stillMotionFrameCount").value)||6));
   const motion=$("stillMotionType").value||"bounce";
   const frames=[];
   for(let i=0;i<count;i++){
@@ -143,7 +143,7 @@ async function createStillMotionFrames(){
 }
 function stopManualPlayback(){
  if(manualPlayback){
-  if(manualPlayback.timer)clearInterval(manualPlayback.timer);
+  if(manualPlayback.raf)cancelAnimationFrame(manualPlayback.raf);
   manualPlayback.cancelled=true;
   manualPlayback=null;
  }
@@ -195,14 +195,26 @@ async function toggleManualPlayback(){
   if(manualPlayback!==playback||playback.cancelled)return;
   let index=state.frameIndex%sources.length;
   drawPlaybackFrame(index,images);
-  const delay=Math.max(40,Math.min(1200,Number($("frameDelay").value)||180));
+  // requestAnimationFrame follows the display refresh; a 17 ms frame
+  // duration targets approximately 60 FPS without interval-timer drift.
+  const frameDuration=Math.max(17,Math.min(1200,Number($("frameDelay").value)||17));
   if(button){button.textContent="■ Stop preview";button.disabled=false}
-  status("Playing "+sources.length+" frames at "+delay+" ms per frame. Playback loops until stopped.");
-  playback.timer=setInterval(()=>{
-   if(manualPlayback!==playback){clearInterval(playback.timer);return}
-   index=(index+1)%sources.length;
-   drawPlaybackFrame(index,images);
-  },delay);
+  const fps=Math.round(1000/frameDuration);
+  status("Playing "+sources.length+" frames at up to "+fps+" FPS. Playback loops until stopped.");
+  let previousTime=0,accumulator=0;
+  const tick=timestamp=>{
+   if(manualPlayback!==playback)return;
+   if(!previousTime)previousTime=timestamp;
+   accumulator+=Math.min(100,timestamp-previousTime);
+   previousTime=timestamp;
+   while(accumulator>=frameDuration){
+    index=(index+1)%sources.length;
+    drawPlaybackFrame(index,images);
+    accumulator-=frameDuration;
+   }
+   playback.raf=requestAnimationFrame(tick);
+  };
+  playback.raf=requestAnimationFrame(tick);
  }catch(error){
   if(manualPlayback===playback){
    manualPlayback=null;
