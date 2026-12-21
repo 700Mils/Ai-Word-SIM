@@ -72,6 +72,7 @@ try {
   const fillBounds = await canvas.boundingBox();
   await page.mouse.click(fillBounds.x + 2, fillBounds.y + 2);
   await page.locator("#frameStrip .frame-thumb").first().click();
+  await page.waitForFunction(() => document.querySelector("#pixelCanvas").getContext("2d").getImageData(0, 0, 1, 1).data[3] === 0, null, { timeout: 3000 });
   await page.locator("#frameDelay").fill("100");
   await page.locator("#manualPlayBtn").click();
   await page.waitForFunction(() => {
@@ -141,11 +142,34 @@ try {
   await page.locator("#openArtStudioBtn").click();
   const studio = page.frameLocator("#artStudioFrame");
   await studio.locator("#manualNewCanvasBtn").click();
+  const simCanvas = studio.locator("#pixelCanvas");
+  await studio.locator("#pixelColor").evaluate(el => { el.value = "#0000ff"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await studio.locator('[data-pixel-tool="fill"]').click();
+  let simBounds = await simCanvas.boundingBox();
+  await page.mouse.click(simBounds.x + 2, simBounds.y + 2);
+  await studio.locator("#manualDuplicateFrame").click();
+  await studio.locator("#pixelColor").evaluate(el => { el.value = "#ff0000"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  simBounds = await simCanvas.boundingBox();
+  await page.mouse.click(simBounds.x + simBounds.width / 2, simBounds.y + simBounds.height / 2);
+  await studio.locator("#frameStrip .frame-thumb").first().click();
+  await studio.locator("#frameDelay").fill("100");
   await studio.locator("#simCharacterTarget").selectOption("new");
   await studio.locator("#sendArtToSim").click();
   await page.locator("#artStudioOverlay").waitFor({ state: "hidden", timeout: 10000 });
   const afterNewCharacter = await page.locator(".character").count();
   assert.ok(afterNewCharacter > beforeCharacters, "studio should create a new simulator character");
+  const receivedSprite = page.locator(".character img").first();
+  await receivedSprite.waitFor({ state: "attached", timeout: 10000 });
+  const animatedSources = await page.evaluate(async () => {
+    const image = document.querySelector(".character img");
+    const sources = new Set();
+    for (let i = 0; i < 12; i++) {
+      sources.add(image.getAttribute("src"));
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return [...sources];
+  });
+  assert.ok(animatedSources.length > 1, "simulator character should cycle through the imported animation frames");
 
   // Reopen the studio and send to the selected character; it should update, not duplicate.
   await page.locator("#openArtStudioBtn").click();
