@@ -32,6 +32,13 @@ try {
   await page.locator("#manualStopBtn").click();
   assert.equal(await page.locator("#manualPlayBtn").textContent(), "▶ Preview animation");
 
+  // Verify unsaved edits are recovered after a full browser reload.
+  await page.waitForTimeout(1000);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#artStatus").waitFor();
+  await page.getByText(/Recovered your last autosaved draft/).waitFor({ timeout: 10000 });
+  assert.equal(await page.locator("#frameStrip .frame-thumb").count(), 2, "autosave should restore both frames");
+
   await page.locator("#projectName").fill("Browser smoke test");
   await page.locator("#saveProjectBtn").click();
   await page.getByRole("button", { name: /Browser smoke test/ }).waitFor({ timeout: 10000 });
@@ -39,6 +46,10 @@ try {
   await page.getByRole("button", { name: /Browser smoke test/ }).waitFor({ timeout: 10000 });
   await page.getByRole("button", { name: /Browser smoke test/ }).click();
   await page.locator("#frameStrip .frame-thumb").first().waitFor();
+
+  const pngDownload = page.waitForEvent("download", { timeout: 15000 });
+  await page.locator("#exportPngBtn").click();
+  assert.match((await pngDownload).suggestedFilename(), /ai-art\\.png$/);
 
   const sheetDownload = page.waitForEvent("download", { timeout: 15000 });
   await page.locator("#exportSheetBtn").click();
@@ -48,10 +59,21 @@ try {
   const gifDownload = page.waitForEvent("download", { timeout: 30000 });
   await page.locator("#exportGifBtn").click();
   const gif = await gifDownload;
-  assert.match(gif.suggestedFilename(), /animation\\.gif$/);
+  assert.match(gif.suggestedFilename(), /animation\.gif$/);
+
+  // Verify the embedded studio can send an asset to a newly created simulator character.
+  await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "domcontentloaded", timeout: 45000 });
+  const beforeCharacters = await page.locator(".character").count();
+  await page.locator("#openArtStudioBtn").click();
+  const studio = page.frameLocator("#artStudioFrame");
+  await studio.locator("#manualNewCanvasBtn").click();
+  await studio.locator("#simCharacterTarget").selectOption("new");
+  await studio.locator("#sendArtToSim").click();
+  await page.locator("#artStudioOverlay").waitFor({ state: "hidden", timeout: 10000 });
+  assert.ok(await page.locator(".character").count() > beforeCharacters, "studio should create a new simulator character");
 
   assert.deepEqual(pageErrors, [], "browser must not report uncaught JavaScript errors");
-  console.log("PASS: editor boot, blank canvas, drawing, duplicate frame, onion skin, playback stop, IndexedDB save/reload, PNG spritesheet export, GIF export.");
+  console.log("PASS: editor boot, drawing, duplicate frame, onion skin, playback stop, autosave recovery, project save/reload, PNG/GIF/spritesheet exports, simulator character import.");
 } finally {
   await browser.close();
 }
