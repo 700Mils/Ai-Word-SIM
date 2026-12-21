@@ -1,39 +1,35 @@
-import torch
-from diffusers import DiffusionPipeline
+import base64
+import importlib.util
+import io
+from pathlib import Path
+from PIL import Image
 
-MODEL_ID = "Pinkstack/LiliPixel-V1-190M"
-CUSTOM_PIPELINE_REVISION = "ccfd954bfb89321d3e2d3c6fb62eb7296ea3bd78"
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("ai_generator_server", ROOT / "ai-generator-server.py")
+SERVER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(SERVER)
+
+def decode_png(payload):
+    return Image.open(io.BytesIO(base64.b64decode(payload))).convert("RGBA")
 
 def main():
-    pipe = DiffusionPipeline.from_pretrained(
-        MODEL_ID,
-        custom_pipeline=MODEL_ID,
-        custom_revision=CUSTOM_PIPELINE_REVISION,
-        trust_remote_code=True,
-        torch_dtype=torch.float32,
-        low_cpu_mem_usage=True,
-    ).to("cpu")
-    prompts = [
-        "a red dragon wearing silver armour, standing upright, transparent background",
-        "a blue mushroom with white spots and a short golden stem, transparent background",
-    ]
-    images = []
-    for prompt in prompts:
-        generator = torch.Generator(device="cpu").manual_seed(1234)
-        with torch.inference_mode():
-            image = pipe(
-                prompt=prompt,
-                height=32,
-                width=32,
-                num_inference_steps=16,
-                guidance_scale=3.5,
-                generator=generator,
-            ).images[0].convert("RGBA")
-        assert image.size == (32, 32), f"unexpected image size: {image.size}"
-        assert image.getchannel("A").getextrema()[0] < 255, "sprite output should contain transparent pixels"
-        images.append(image)
-    assert images[0].tobytes() != images[1].tobytes(), "different prompts with the same seed must produce different images"
-    print("PASS: LiliPixel loaded, generated two 32x32 transparent sprites, and responded differently to different prompts.")
+    dragon = SERVER.generate_sprites(
+        "a red dragon wearing silver armour, standing upright",
+        resolution=32, count=1, seed=1234, steps=16, guidance=3.5,
+    )[0]
+    mushroom = SERVER.generate_sprites(
+        "a blue mushroom with white spots and a short golden stem",
+        resolution=32, count=1, seed=1234, steps=16, guidance=3.5,
+    )[0]
+    dragon_image, mushroom_image = decode_png(dragon["png"]), decode_png(mushroom["png"])
+    assert dragon_image.size == (32, 32), f"unexpected image size: {dragon_image.size}"
+    assert mushroom_image.size == (32, 32), f"unexpected image size: {mushroom_image.size}"
+    assert dragon_image.getchannel("A").getextrema()[0] < 255, "dragon sprite should contain transparent pixels"
+    assert mushroom_image.getchannel("A").getextrema()[0] < 255, "mushroom sprite should contain transparent pixels"
+    assert dragon_image.tobytes() != mushroom_image.tobytes(), "different prompts with the same seed must produce different images"
+    assert SERVER.get_state()["ready"] is True
+    assert SERVER.get_state()["generating"] is False
+    print("PASS: local server loaded LiliPixel and generated two prompt-specific 32x32 transparent sprites.")
 
 if __name__ == "__main__":
     main()
