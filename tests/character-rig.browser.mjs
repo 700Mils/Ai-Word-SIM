@@ -51,6 +51,15 @@ try{
  await page.waitForFunction(()=>window.AIArtEngine?.state.frames.length===24,{},{timeout:10000});
  await page.locator("#rigPivotX").fill("2");
  assert.equal(await page.evaluate(()=>window.AIArtEngine.state.frames.length),24,"editing a rig pivot must not erase the generated animation timeline");
+ await page.locator("#projectName").fill("Rig persistence test");
+ await page.locator("#saveProjectBtn").click();
+ await page.getByRole("button",{name:/Rig persistence test/}).waitFor({timeout:10000});
+ await page.locator("#newProjectBtn").click();
+ await page.waitForFunction(()=>document.querySelector("#artStatus").textContent.includes("New project started"),{},{timeout:5000});
+ await page.getByRole("button",{name:/Rig persistence test/}).click();
+ await page.waitForFunction(()=>window.AICharacterRig?.getParts().length===5,{},{timeout:5000});
+ assert.equal(await page.evaluate(()=>window.AICharacterRig.getParts()[3].name),"arm-left","saved project should restore rig layer names");
+ assert.equal(await page.evaluate(()=>window.AIArtEngine.state.frames.length),24,"saved project should restore generated animation frames");
  assert.deepEqual(separatedParts.map(p=>[p.width,p.height]),[[5,5],[5,7],[6,6]]);
  assert.deepEqual(errors,[]);
  console.log("PASS: independent transparent layers, transforms and 24-frame animation.");
