@@ -37,6 +37,8 @@ try {
   await page.getByRole("button", { name: /Browser smoke test/ }).waitFor({ timeout: 10000 });
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Browser smoke test/ }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /Browser smoke test/ }).click();
+  await page.locator("#frameStrip .frame-thumb").first().waitFor();
 
   const sheetDownload = page.waitForEvent("download", { timeout: 15000 });
   await page.locator("#exportSheetBtn").click();
