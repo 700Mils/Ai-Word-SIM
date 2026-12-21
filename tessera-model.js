@@ -1,130 +1,102 @@
 /* ==========================================================================
-   TESSERA-SMALL — real, local neural pixel-art generation
-   Model: cfahlgren1/tessera-small-onnx (115 MB, CC BY-NC 4.0)
-   Inference runs in the browser. The model files are cached locally.
+   TESSERA MODEL UI — controls a local inference worker.
+   This small model creates 16x16 pixel-art sprites, not detailed characters.
    ========================================================================== */
-let Tessera = null;
-
 (() => {
   "use strict";
-
-  const $ = (id) => document.getElementById(id);
-  let model = null;
-  let loading = false;
-  let generating = false;
-
+  const $ = id => document.getElementById(id);
+  let worker = null, modelReady = false, loading = false, generating = false;
   function setStatus(message, isError = false) {
     const status = $("neuralModelStatus");
     if (!status) return;
     status.textContent = message;
     status.className = "status" + (isError ? " error" : "");
   }
-
-  function setBusy(value) {
-    $("loadNeuralModelBtn").disabled = value || Boolean(model);
-    $("generateNeuralModelBtn").disabled = value || !model;
+  function setBusy() {
+    $("loadNeuralModelBtn").disabled = loading || modelReady;
+    $("generateNeuralModelBtn").disabled = loading || generating || !modelReady;
   }
-
-  async function loadModel() {
-    if (model || loading) return;
-    loading = true;
-    setBusy(true);
-    setStatus("Preparing the local model… the first download is about 115 MB.");
-    try {
-      if (!Tessera) {
-        setStatus("Loading the free neural runtime…");
-        const runtimeResponse = await fetch("https://huggingface.co/cfahlgren1/tessera-small-onnx/resolve/main/web/tessera.js");
-        if (!runtimeResponse.ok) throw new Error("Could not download the free model runtime (HTTP " + runtimeResponse.status + ").");
-        const runtimeSource = await runtimeResponse.text();
-        const runtimeUrl = URL.createObjectURL(new Blob([runtimeSource], { type: "text/javascript" }));
-        let runtime;
-        try { runtime = await import(runtimeUrl); }
-        finally { URL.revokeObjectURL(runtimeUrl); }
-        Tessera = runtime.Tessera;
-        if (!Tessera) throw new Error("The model runtime did not expose Tessera.");
-      }
-      model = await Tessera.load({
-        device: "auto",
-        cache: true,
-        onProgress: ({ stage, loaded, total }) => {
-          if (stage === "download" && total) {
-            const percent = Math.round((loaded / total) * 100);
-            setStatus("Downloading model to this browser: " + percent + "%");
-          } else if (stage) {
-            setStatus("Loading local model: " + stage + "…");
-          }
-        }
-      });
-      setStatus("Neural model ready. Backend: " + (model.backend?.() || "automatic") + ". No API or credits used.");
-    } catch (error) {
-      model = null;
-      setStatus("Could not load the model: " + (error.message || error) + ". Check your connection and WebGPU/browser support, then retry.", true);
-    } finally {
-      loading = false;
-      setBusy(false);
-    }
-  }
-
-  function addVariation(sprite, index) {
+  function addVariation(rgba, index) {
     const host = $("neuralModelVariations");
     const button = document.createElement("button");
     button.type = "button";
     button.style.cssText = "padding:6px;min-width:0";
     button.title = "Use AI variation " + (index + 1) + " in the editor";
-    const canvas = sprite.toCanvas(8);
-    canvas.style.cssText = "display:block;width:100%;height:auto;image-rendering:pixelated;background:#0b121b;border-radius:5px";
+    const small = document.createElement("canvas");
+    small.width = small.height = 16;
+    small.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), 16, 16), 0, 0);
+    const preview = document.createElement("canvas");
+    preview.width = preview.height = 128;
+    preview.style.cssText = "display:block;width:100%;height:auto;image-rendering:pixelated;background:#0b121b;border-radius:5px";
+    const context = preview.getContext("2d");
+    context.imageSmoothingEnabled = false;
+    context.drawImage(small, 0, 0, 128, 128);
     const label = document.createElement("span");
     label.textContent = "Use variation " + (index + 1);
     label.style.cssText = "display:block;font-size:11px;margin-top:5px";
-    button.append(canvas, label);
+    button.append(preview, label);
     button.addEventListener("click", () => {
-      if (!window.AIArtEngine) {
-        setStatus("The drawing editor is not ready yet.", true);
-        return;
-      }
-      window.AIArtEngine.loadLocalImage(canvas.toDataURL("image/png"));
-      setStatus("AI variation " + (index + 1) + " opened in the editor. You can now draw, resize, add frames and export it.");
+      if (!window.AIArtEngine) { setStatus("The drawing editor is not ready yet.", true); return; }
+      window.AIArtEngine.loadLocalImage(preview.toDataURL("image/png"));
+      setStatus("AI variation " + (index + 1) + " opened in the editor. Refine it, animate it and export it.");
     });
     host.append(button);
   }
-
-  async function generate() {
-    if (!model || generating) return;
-    const prompt = $("localPixelPrompt").value.trim();
-    if (!prompt) {
-      setStatus("Describe what you want the AI model to draw.", true);
-      return;
-    }
-    generating = true;
-    setBusy(true);
-    $("neuralModelVariations").replaceChildren();
-    try {
-      setStatus("Generating four variations locally…");
-      const seed = Number($("localPixelSeed").value) || undefined;
-      const sprites = await model.generate(prompt, {
-        count: 4,
-        seed,
-        steps: 16,
-        guidance: 3
-      });
-      sprites.forEach(addVariation);
-      setStatus("Created " + sprites.length + " genuine neural-model variations on this device. Choose one to edit.");
-    } catch (error) {
-      setStatus("Generation failed: " + (error.message || error), true);
-    } finally {
-      generating = false;
-      setBusy(false);
-    }
+  function getWorker() {
+    if (worker) return worker;
+    if (!("Worker" in window)) throw new Error("This browser does not support local model workers.");
+    worker = new Worker("./tessera-worker.js", { type: "module" });
+    worker.addEventListener("message", event => {
+      const data = event.data || {};
+      if (data.type === "progress") {
+        const progress = data.progress || {};
+        if (progress.stage === "download" && progress.total) setStatus("Downloading and caching the free model: " + Math.round(progress.loaded / progress.total * 100) + "%");
+        else if (progress.stage) setStatus("Preparing local model: " + progress.stage + "…");
+        return;
+      }
+      if (data.type === "ready") {
+        modelReady = true; loading = false; setBusy();
+        setStatus("Neural model ready. Backend: " + data.backend + ". Inference runs on this device.");
+        return;
+      }
+      if (data.type === "result") {
+        generating = false; setBusy(); $("neuralModelVariations").replaceChildren();
+        (data.sprites || []).forEach(addVariation);
+        setStatus("Created " + (data.sprites || []).length + " neural-model variations on this device.");
+        return;
+      }
+      if (data.type === "error") {
+        loading = false; generating = false; setBusy();
+        setStatus((data.operation === "load" ? "Could not load the model: " : "Generation failed: ") + (data.message || "Unknown model error."), true);
+      }
+    });
+    worker.addEventListener("error", event => {
+      loading = false; generating = false; setBusy();
+      setStatus("Local model worker failed: " + (event.message || "unknown worker error"), true);
+    });
+    return worker;
   }
-
+  function loadModel() {
+    if (modelReady || loading) return;
+    loading = true; setBusy();
+    setStatus("Starting the free local model worker. The first download is about 115 MB.");
+    try { getWorker().postMessage({ type: "load" }); }
+    catch (error) { loading = false; setBusy(); setStatus("Could not start the local model: " + error.message, true); }
+  }
+  function generate() {
+    if (!modelReady || generating) return;
+    const prompt = $("localPixelPrompt").value.trim();
+    if (!prompt) { setStatus("Describe what you want the AI model to draw.", true); return; }
+    generating = true; setBusy(); $("neuralModelVariations").replaceChildren();
+    setStatus("Generating four variations locally. The editor stays responsive.");
+    getWorker().postMessage({ type: "generate", prompt, seed: Number($("localPixelSeed").value) || undefined });
+  }
   function init() {
-    const loadButton = $("loadNeuralModelBtn");
-    const generateButton = $("generateNeuralModelBtn");
+    const loadButton = $("loadNeuralModelBtn"), generateButton = $("generateNeuralModelBtn");
     if (!loadButton || !generateButton) return;
     loadButton.addEventListener("click", loadModel);
     generateButton.addEventListener("click", generate);
   }
-
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
   window.TesseraModelModuleLoaded = true;
