@@ -918,6 +918,7 @@ window.addEventListener("message",event=>{
  if(frames.length>1){c.animations.rest=frames;c.animations.move=frames.slice()}else{c.animations.rest=[];c.animations.move=[]}
  c.animState="rest";render();saveCharacterLibrary();scheduleAutosave();
  note((c.name||"Character")+(frames.length>1?" received the edited sprite and "+frames.length+" animation frames from AI Art Studio.":" received the edited sprite from AI Art Studio."));
+ $("artStudioOverlay").classList.remove("open");document.body.style.overflow="";
 });
 
 })();
