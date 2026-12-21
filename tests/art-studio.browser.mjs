@@ -14,6 +14,20 @@ try {
   await page.locator("#artStatus").waitFor();
   await page.waitForFunction(() => window.TesseraModelModuleLoaded === true, null, { timeout: 20000 });
 
+  // The local sprite tool must expose and generate the full 60-frame option.
+  assert.ok(await page.locator("#localPixelFrames option").evaluateAll(options => options.some(option => option.value === "60" || option.textContent.trim() === "60")),
+    "local sprite animation should offer 60 frames");
+  const sixtyFrameResult = await page.evaluate(() => {
+    const frames = window.LocalPixelAI.generateAnimation({
+      prompt: "forest elf knight with green cloak",
+      width: 64, height: 64, seed: 12345, action: "walking", frames: 60
+    });
+    return { count: frames.length, unique: new Set(frames).size, first: frames[0] };
+  });
+  assert.equal(sixtyFrameResult.count, 60, "local generator should create all 60 requested frames");
+  assert.ok(sixtyFrameResult.unique > 1, "60-frame sequence should contain motion, not duplicates");
+  assert.match(sixtyFrameResult.first, /^data:image\\/png;base64,/);
+
   await page.locator("#manualNewCanvasBtn").click();
   const canvas = page.locator("#pixelCanvas");
   await canvas.waitFor({ state: "visible" });
