@@ -926,6 +926,7 @@ $("openArtStudioBtn").onclick=()=>{
  const sendContext=()=>frame.contentWindow.postMessage({
   type:"AI_ART_STUDIO_CONTEXT",
   selectedId:selected||"",
+  userId:cloudUser?.id||"guest",
   characters:characters.map(character=>({id:character.id,name:character.name||"Unnamed character"}))
  },location.origin);
  if(frame.contentDocument?.readyState==="complete")sendContext();
