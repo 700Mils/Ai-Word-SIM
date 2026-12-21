@@ -328,8 +328,86 @@ $("clearAIKey").onclick=()=>{$("aiApiKey").value="";sessionStorage.removeItem(AI
 function updateAIStatus(message,kind=""){const el=$("aiStatus");el.textContent=message||($("aiApiKey").value.trim()?"API key ready · AI decisions enabled":"Not connected · Simulation uses the built-in behaviour system.");el.className="ai-status "+kind}
 async function requestAI(input){const key=$("aiApiKey").value.trim();if(!key)throw new Error("Enter your OpenAI API key first.");const model=$("aiModel").value.trim()||"gpt-6-luna";const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,input,store:false,max_output_tokens:1300,text:{format:{type:"json_object"}}})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error&&data.error.message?data.error.message:"API request failed ("+response.status+").");const output=data.output_text||(data.output||[]).flatMap(item=>item.content||[]).filter(part=>part.type==="output_text").map(part=>part.text).join("\n");if(!output)throw new Error("The model returned no text.");return output}
 $("testAI").onclick=async()=>{updateAIStatus("Testing model connection…");$("testAI").disabled=true;try{const answer=await requestAI("Reply with only the word READY.");updateAIStatus("Connected · Model replied: "+answer.trim().slice(0,50),"connected");note("AI model connection successful.")}catch(e){updateAIStatus("Connection failed · "+e.message,"error");note("AI connection failed: "+e.message)}finally{$("testAI").disabled=false}};
-function buildWorldPrompt(){const cast=characters.map(c=>({id:c.id,name:c.name,gender:c.gender||"unspecified",personality:c.personality||"",behaviour:c.behaviour||"",goal:c.goal||"",position:{x:c.x,y:c.y},needs:c.needs||{},relationships:c.relationships||{},memories:(c.memories||[]).slice(0,6)}));return "You are the character decision engine for a fictional sandbox world. Decide what each character independently chooses to do this turn. Stay faithful to each character's personality, gender presentation, instructions, goals, memories, relationships and current needs. Characters may disagree, cooperate, argue, joke, explore, form plans, or simply stay still. Do not force everyone to be friendly. Keep actions physically possible inside the grid. Give each character one action. When two or more characters are present, usually choose one speaker and write a natural in-character line, unless silence genuinely fits the scene. Do not impose extra game-specific moral filters or force a lesson; let the fictional choices follow the characters and situation. Return ONLY valid JSON in this shape: {\"actions\":[{\"id\":\"character id\",\"moveTo\":{\"x\":0,\"y\":0},\"memory\":\"short event to remember\"}],\"dialogue\":{\"speakerId\":\"character id\",\"text\":\"dialogue\"}}. Use moveTo:null when a character stays still and dialogue:null when nobody speaks. Coordinates are zero-based. Do not invent character IDs. World: "+JSON.stringify({turn:simTurn+1,width:cols,height:rows,characters:cast,recentHistory:eventHistory.slice(-12).map(e=>e.message)})}
-async function aiSimulationTurn(){if(aiTurnBusy)return;if(!characters.length){note("Add characters before starting the simulation.");return}aiTurnBusy=true;$("simStep").disabled=true;updateAIStatus("Characters are thinking…");try{const raw=await requestAI(buildWorldPrompt());let result;try{result=JSON.parse(raw.replace(new RegExp("^\\s*"+String.fromCharCode(96).repeat(3)+"(?:json)?\\s*","i"),"").replace(new RegExp("\\s*"+String.fromCharCode(96).repeat(3)+"\\s*$"),""))}catch(e){throw new Error("AI response was not valid JSON. Try another model.")}if(!Array.isArray(result.actions))throw new Error("AI response did not contain an actions list.");simTurn++;result.actions.forEach(a=>{const c=characters.find(x=>x.id===a.id);if(!c)return;c.needs=c.needs||{energy:100,social:50,hunger:0};c.needs.energy=Math.max(0,(c.needs.energy??100)-1);c.needs.hunger=Math.min(100,(c.needs.hunger??0)+2);if(a.moveTo&&Number.isInteger(a.moveTo.x)&&Number.isInteger(a.moveTo.y)&&a.moveTo.x>=0&&a.moveTo.x<cols&&a.moveTo.y>=0&&a.moveTo.y<rows){const from={x:c.x,y:c.y};c.x=a.moveTo.x;c.y=a.moveTo.y;c.animState="move";if(from.x!==c.x||from.y!==c.y)recordEvent(c.name+" chose to move to tile "+(c.x+1)+", "+(c.y+1)+".",[c.id])}if(typeof a.memory==="string"&&a.memory.trim())recordEvent(c.name+": "+a.memory.trim().slice(0,220),[c.id])});const d=result.dialogue;if(d&&typeof d.text==="string"&&d.text.trim()){const speaker=characters.find(c=>c.id===d.speakerId);if(speaker){showSubtitle({speaker:speaker.id,text:d.text.trim().slice(0,900)});recordEvent(speaker.name+" said: "+d.text.trim().slice(0,180),[speaker.id])}}characters.forEach(c=>{if(c.animState==="move")setTimeout(()=>{c.animState="rest";render()},550)});render();renderCharacterSocial();renderWorldHistory();renderNeeds();scheduleAutosave();updateAIStatus("AI active · Turn "+simTurn,"connected")}catch(e){updateAIStatus("AI error · "+e.message+" · Using built-in simulation for this turn.","error");note("AI turn failed: "+e.message+" Built-in simulation used instead.");simulationTurn()}finally{aiTurnBusy=false;$("simStep").disabled=false}}
+function buildWorldPrompt(){
+ const cast=characters.map(c=>({
+  id:c.id,name:c.name,role:c.role||"ally",aiEnabled:c.aiEnabled!==false,
+  gender:c.gender||"unspecified",personality:c.personality||"",behaviour:c.behaviour||"",goal:c.goal||"",
+  selfImage:c.selfImage||"",traits:c.traits||"",fears:c.fears||"",speechStyle:c.speechStyle||"",
+  backstory:c.backstory||"",gmNotes:c.gmNotes||"",powers:c.powers||"",skills:c.skills||"",
+  abilities:c.abilitiesText||"",health:c.health??100,defense:c.defense||0,
+  position:{x:c.x,y:c.y},needs:c.needs||{},
+  relationships:Object.entries(c.relationships||{}).map(([id,score])=>({name:characters.find(x=>x.id===id)?.name||id,score})),
+  memories:(c.memories||[]).slice(0,8)
+ }));
+ return "You are the character decision engine for a fictional sandbox world. Decide one plausible action for each character whose aiEnabled value is true. Characters with aiEnabled false are controlled by the Game Master's built-in simulation; do not issue actions or dialogue for them. Treat each character's full profile as binding: personality, behaviour instructions, goals, self-image, traits, fears, speech style, backstory, GM instructions, powers, skills, abilities, relationships, memories, needs and current situation. Do not flatten distinct personalities or make everyone friendly. Characters may disagree, argue, mock, threaten, cooperate, avoid each other, explore, plan, or stay still when that fits them. Do not invent powers, skills, equipment, knowledge, relationships, or backstory. Do not contradict a character's identity or explicit GM instructions. Keep movement within the grid. Give each AI-controlled character one action. Dialogue should sound like the actual speaker and may be a conversation, reaction, interruption, tactical comment, joke, threat or silence; do not force a line every turn. Return ONLY valid JSON: {\"actions\":[{\"id\":\"character id\",\"moveTo\":{\"x\":0,\"y\":0},\"memory\":\"short event to remember\"}],\"dialogue\":{\"speakerId\":\"character id\",\"text\":\"dialogue\"}}. Use moveTo:null to stay still and dialogue:null when nobody speaks. Coordinates are zero-based. Never return actions for AI-disabled characters. World: "+JSON.stringify({turn:simTurn+1,width:cols,height:rows,characters:cast,recentHistory:eventHistory.slice(-12).map(e=>e.message)});
+}
+function simulateFallbackCharacter(c){
+ c.needs=c.needs||{energy:100,social:50,hunger:0};
+ const n=c.needs;
+ n.hunger=Math.min(100,Number(n.hunger||0)+4);
+ n.social=Math.min(100,Number(n.social||0)+2);
+ n.energy=Math.max(0,Number(n.energy??100)-2);
+ if(n.energy<25){n.energy=Math.min(100,n.energy+22);recordEvent(c.name+" rested and recovered energy.",[c.id]);return}
+ const instruction=(c.behaviour||"").toLowerCase(),goal=(c.goal||"").toLowerCase(),personality=(c.personality||"").toLowerCase();
+ let target=null;
+ if(goal.includes("protect ")){const wanted=goal.split("protect ")[1].split(/[,.!]/)[0].trim();target=characters.find(x=>x.name.toLowerCase()===wanted&&x.id!==c.id)}
+ if(!target&&n.social>65)target=characters.filter(x=>x.id!==c.id).sort((a,b)=>distance(c,a)-distance(c,b))[0];
+ if(target){
+  const dx=Math.sign(target.x-c.x),dy=Math.sign(target.y-c.y);
+  if(dx||dy){if(Math.abs(target.x-c.x)>=Math.abs(target.y-c.y))c.x=Math.max(0,Math.min(cols-1,c.x+dx));else c.y=Math.max(0,Math.min(rows-1,c.y+dy))}
+  n.social=Math.max(0,n.social-18);
+  const score=Number((c.relationships||{})[target.id]||0);
+  if(distance(c,target)<=1){c.relationships=c.relationships||{};c.relationships[target.id]=Math.max(-100,Math.min(100,score+(instruction.includes("friendly")||personality.includes("friendly")||personality.includes("kind")?3:1)));recordEvent(c.name+" spent time near "+target.name+".",[c.id,target.id])}
+ }else{
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1],[0,0]],d=dirs[Math.floor(Math.random()*dirs.length)];
+  c.x=Math.max(0,Math.min(cols-1,c.x+d[0]));c.y=Math.max(0,Math.min(rows-1,c.y+d[1]));
+  n.energy=Math.max(0,n.energy-1);
+  if(d[0]||d[1])recordEvent(c.name+" explored the area.",[c.id]);
+ }
+ if(goal&&goal.includes("find")&&n.hunger>60)recordEvent(c.name+" is still focused on their goal: "+c.goal,[c.id]);
+}
+async function aiSimulationTurn(){
+ if(aiTurnBusy)return;
+ if(!characters.length){note("Add characters before starting the simulation.");return}
+ aiTurnBusy=true;$("simStep").disabled=true;updateAIStatus("Characters are thinking…");
+ try{
+  const raw=await requestAI(buildWorldPrompt());
+  let result;
+  try{result=JSON.parse(raw.replace(new RegExp("^\\s*"+String.fromCharCode(96).repeat(3)+"(?:json)?\\s*","i"),"").replace(new RegExp("\\s*"+String.fromCharCode(96).repeat(3)+"\\s*$"),""))}
+  catch(e){throw new Error("AI response was not valid JSON. Try another model.")}
+  if(!Array.isArray(result.actions))throw new Error("AI response did not contain an actions list.");
+  simTurn++;
+  result.actions.forEach(a=>{
+   const c=characters.find(x=>x.id===a.id);
+   if(!c||c.aiEnabled===false)return;
+   c.needs=c.needs||{energy:100,social:50,hunger:0};
+   c.needs.energy=Math.max(0,(c.needs.energy??100)-1);
+   c.needs.hunger=Math.min(100,(c.needs.hunger??0)+2);
+   if(a.moveTo&&Number.isInteger(a.moveTo.x)&&Number.isInteger(a.moveTo.y)&&a.moveTo.x>=0&&a.moveTo.x<cols&&a.moveTo.y>=0&&a.moveTo.y<rows){
+    const from={x:c.x,y:c.y};c.x=a.moveTo.x;c.y=a.moveTo.y;c.animState="move";
+    if(from.x!==c.x||from.y!==c.y)recordEvent(c.name+" chose to move to tile "+(c.x+1)+", "+(c.y+1)+".",[c.id]);
+   }
+   if(typeof a.memory==="string"&&a.memory.trim())recordEvent(c.name+": "+a.memory.trim().slice(0,220),[c.id]);
+  });
+  characters.filter(c=>c.aiEnabled===false).forEach(simulateFallbackCharacter);
+  const d=result.dialogue;
+  if(d&&typeof d.text==="string"&&d.text.trim()){
+   const speaker=characters.find(c=>c.id===d.speakerId&&c.aiEnabled!==false);
+   if(speaker){showSubtitle({speaker:speaker.id,text:d.text.trim().slice(0,900)});recordEvent(speaker.name+" said: "+d.text.trim().slice(0,180),[speaker.id])}
+  }
+  characters.forEach(c=>{if(c.animState==="move")setTimeout(()=>{c.animState="rest";render()},550)});
+  render();renderCharacterSocial();renderWorldHistory();renderNeeds();scheduleAutosave();updateAIStatus("AI active · Turn "+simTurn,"connected");
+ }catch(e){
+  updateAIStatus("AI error · "+e.message+" · Using built-in simulation for this turn.","error");
+  note("AI turn failed: "+e.message+" Built-in simulation used instead.");
+  simulationTurn();
+ }finally{aiTurnBusy=false;$("simStep").disabled=false}
+}
+function simulationTurn(){
+ if(!characters.length){note("Add characters before starting the simulation.");return}
+ simTurn++;characters.slice().forEach(simulateFallbackCharacter);
+ render();renderCharacterSocial();renderWorldHistory();renderNeeds();scheduleAutosave();
+}
 function runWorldTurn(){if($("aiApiKey").value.trim())return aiSimulationTurn();return simulationTurn()}
 function renderNeeds(){const c=currentChar();if(!c)return;const needs=c.needs||{energy:100,social:50,hunger:0};$("simStatus").textContent=(simTimer?"Running":"Paused")+" · Turn "+simTurn+" · "+c.name+" | Energy "+Math.round(needs.energy)+" · Social "+Math.round(needs.social)+" · Hunger "+Math.round(needs.hunger)}
 function distance(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)}
