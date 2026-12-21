@@ -10,6 +10,7 @@ on:
       - "index.html"
       - "vendor/**"
       - "tests/art-studio.browser.mjs"
+      - "tests/neural-model.browser.mjs"
       - ".github/workflows/art-studio-tests.yml"
   workflow_dispatch:
 concurrency:
@@ -57,11 +58,11 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Start local site
         run: |
-          python3 -m http.server 4174 --directory . > /tmp/neural-model-server.log 2>&1 &
-          echo $! > /tmp/neural-model-server.pid
+          python3 -m http.server 4173 --directory . > /tmp/art-studio-neural-server.log 2>&1 &
+          echo $! > /tmp/art-studio-neural-server.pid
           for i in $(seq 1 20); do
-            curl --fail http://127.0.0.1:4174/ai-art-studio.html >/dev/null && break
+            curl --fail http://127.0.0.1:4173/ai-art-studio.html >/dev/null && break
             sleep 1
           done
       - name: Test local neural model load and generation
-        run: sed 's/4173/4174/g' tests/neural-model.browser.mjs > /tmp/neural-model.browser.mjs && cp /tmp/neural-model.browser.mjs tests/neural-model.browser.mjs && node tests/neural-model.browser.mjs
+        run: node tests/neural-model.browser.mjs
