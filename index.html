@@ -63,7 +63,12 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 #accountStatus[data-save="saving"]{color:#e7c87a}#accountStatus[data-save="saved"]{color:#75d6b0}#accountStatus[data-save="error"]{color:#ff9c9c}
 
 /* Pokémon-inspired Fellowship battle view */
-#openBattleBtn{background:#29465a;border-color:#6d9ab5}\n#openArtStudioBtn{background:#29465a;border-color:#75d6b0}\n#artStudioOverlay{position:fixed;inset:0;z-index:11000;background:#080d13f5;display:none;padding:12px}\n#artStudioOverlay.open{display:block}\n#artStudioFrame{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg)}\n.art-studio-close{position:absolute;top:18px;right:20px;z-index:2;background:#814c4c;border-color:#c99a9a}
+#openBattleBtn{background:#29465a;border-color:#6d9ab5}
+#openArtStudioBtn{background:#29465a;border-color:#75d6b0}
+#artStudioOverlay{position:fixed;inset:0;z-index:11000;background:#080d13f5;display:none;padding:12px}
+#artStudioOverlay.open{display:block}
+#artStudioFrame{width:100%;height:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.art-studio-close{position:absolute;top:18px;right:20px;z-index:2;background:#814c4c;border-color:#c99a9a}
 #battleOverlay{position:fixed;inset:0;z-index:10000;background:#080d13f5;display:none;align-items:center;justify-content:center;padding:14px}
 #battleOverlay.open{display:flex}
 .battle-shell{width:min(1100px,100%);height:min(760px,96vh);display:flex;flex-direction:column;background:#e8e5d5;color:#202a34;border:5px solid #283544;border-radius:16px;box-shadow:0 24px 90px #000b;overflow:hidden;font-family:ui-monospace,Consolas,monospace}
@@ -894,6 +899,37 @@ $("openArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.add("open");d
 document.addEventListener("DOMContentLoaded",()=>{$("closeArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("artStudioOverlay").classList.contains("open")){$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
 
+document.addEventListener("DOMContentLoaded",()=>{
+ const artOverlay=$("artStudioOverlay"),artFrame=$("artStudioFrame");
+ $("openArtStudioBtn").onclick=()=>artOverlay.classList.add("open");
+ $("closeArtStudioBtn").onclick=()=>artOverlay.classList.remove("open");
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&artOverlay.classList.contains("open"))artOverlay.classList.remove("open")});
+ window.addEventListener("message",event=>{
+  if(event.origin!==location.origin||event.source!==artFrame.contentWindow||!event.data||event.data.type!=="AI_ART_STUDIO_ASSET")return;
+  const asset=event.data;
+  if(typeof asset.image!=="string"||!asset.image.startsWith("data:image/")){note("Studio sent an invalid image.");return}
+  let character=currentChar();
+  if(!character){
+   const name=prompt("No character is selected. Name the new character:",asset.name&&asset.name!=="Untitled project"?asset.name:"New character");
+   if(!name||!name.trim()){note("Studio import cancelled.");return}
+   const occupied=new Set(characters.map(c=>c.x+","+c.y));let x=Math.floor(cols/2),y=Math.floor(rows/2),found=!occupied.has(x+","+y);
+   if(!found){for(let yy=0;yy<rows&&!found;yy++)for(let xx=0;xx<cols&&!found;xx++)if(!occupied.has(xx+","+yy)){x=xx;y=yy;found=true}}
+   character={id:"char-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:name.trim(),sprite:"",x,y,gender:"unspecified",voiceName:"",role:"ally",aiEnabled:true,health:100,defense:0,dieSides:20,dieModifier:0,pixelWidth:asset.width||64,pixelHeight:asset.height||64,animations:{},animState:"rest",needs:{energy:100,social:50,hunger:0},relationships:{},memories:[]};
+   characters.push(character);selected=character.id;recordEvent(character.name+" joined the world from AI Creative Studio.",[character.id]);
+  }
+  character.sprite=asset.image;
+  character.pixelWidth=asset.width||character.pixelWidth||64;
+  character.pixelHeight=asset.height||character.pixelHeight||64;
+  character.animations=character.animations||{};
+  if(Array.isArray(asset.frames)&&asset.frames.length>1){character.animations.rest=asset.frames;character.animationSpeed=Math.max(80,Math.min(1200,Number(asset.delay)||180))}
+  else{character.animations.rest=[]}
+  character.animState="rest";
+  saveCharacterLibrary();render();scheduleAutosave();
+  note("Imported "+character.name+" from AI Creative Studio"+(asset.frames&&asset.frames.length>1?" with "+asset.frames.length+" animation frames.":"."));
+  artOverlay.classList.remove("open");
+ });
+});
 })();
 </script>
-<div id="artStudioOverlay" aria-modal="true" role="dialog" aria-label="AI Art Studio"><button class="art-studio-close" id="closeArtStudioBtn">Close studio ✕</button><iframe id="artStudioFrame" title="AI Art Studio" src="./ai-art-studio.html?embedded=1"></iframe></div>\n</body></html>
+<div id="artStudioOverlay" aria-modal="true" role="dialog" aria-label="AI Art Studio"><button class="art-studio-close" id="closeArtStudioBtn">Close studio ✕</button><iframe id="artStudioFrame" title="AI Art Studio" src="./ai-art-studio.html?embedded=1"></iframe></div>
+</body></html>
