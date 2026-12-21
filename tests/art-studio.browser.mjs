@@ -152,16 +152,22 @@ try {
   simBounds = await simCanvas.boundingBox();
   await page.mouse.click(simBounds.x + simBounds.width / 2, simBounds.y + simBounds.height / 2);
   await studio.locator("#frameStrip .frame-thumb").first().click();
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("#artStudioFrame").contentDocument.querySelector("#pixelCanvas");
+    const pixel = canvas.getContext("2d").getImageData(0, 0, 1, 1).data;
+    return pixel[2] > 200 && pixel[0] < 40;
+  }, null, { timeout: 3000 });
   await studio.locator("#frameDelay").fill("100");
   await studio.locator("#simCharacterTarget").selectOption("new");
   await studio.locator("#sendArtToSim").click();
   await page.locator("#artStudioOverlay").waitFor({ state: "hidden", timeout: 10000 });
   const afterNewCharacter = await page.locator(".character").count();
   assert.ok(afterNewCharacter > beforeCharacters, "studio should create a new simulator character");
-  const receivedSprite = page.locator(".character img").first();
+  const receivedSprite = page.locator(".character img").last();
   await receivedSprite.waitFor({ state: "attached", timeout: 10000 });
   const animatedSources = await page.evaluate(async () => {
-    const image = document.querySelector(".character img");
+    const images = document.querySelectorAll(".character img");
+    const image = images[images.length - 1];
     const sources = new Set();
     for (let i = 0; i < 12; i++) {
       sources.add(image.getAttribute("src"));
