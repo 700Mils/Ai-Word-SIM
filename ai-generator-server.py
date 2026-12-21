@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local, free LiliPixel inference server for AI World Simulator."""
 from __future__ import annotations
-import base64, io, json, os, threading, traceback
+import base64, io, json, os, threading, traceback, webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -9,6 +9,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent
 HOST, PORT = "127.0.0.1", 8765
 MODEL_ID = "Pinkstack/LiliPixel-V1-190M"
+CUSTOM_PIPELINE_REVISION = "ccfd954bfb89321d3e2d3c6fb62eb7296ea3bd78"
 MODEL = None
 MODEL_LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
@@ -33,8 +34,8 @@ def load_model():
             from diffusers import DiffusionPipeline
             TORCH = torch
             pipe = DiffusionPipeline.from_pretrained(
-                MODEL_ID, custom_pipeline=MODEL_ID, trust_remote_code=True,
-                torch_dtype=torch.float32, low_cpu_mem_usage=True)
+                MODEL_ID, custom_pipeline=MODEL_ID, custom_revision=CUSTOM_PIPELINE_REVISION,
+                trust_remote_code=True, torch_dtype=torch.float32, low_cpu_mem_usage=True)
             pipe.to("cpu")
             try: pipe.set_progress_bar_config(disable=True)
             except Exception: pass
@@ -123,6 +124,7 @@ def main():
     print(f"Open: http://{HOST}:{PORT}/ai-art-studio.html")
     print("First generation downloads the model once; later runs use the local cache.")
     print("Keep this window open while generating. Press Ctrl+C to stop.\n")
+    webbrowser.open(f"http://{HOST}:{PORT}/ai-art-studio.html")
     try: server.serve_forever()
     except KeyboardInterrupt: print("\nStopping local AI generator…")
     finally: server.server_close()
