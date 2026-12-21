@@ -1,7 +1,7 @@
 """Generate a small, reproducible labelled 2D pose dataset for AI Motion Lab.
 
 Each pose has 13 joints in normalized [0, 1] canvas coordinates:
-root, neck, head, left/right shoulders, elbows, wrists, hips, knees, ankles.
+root, neck, head, left/right shoulders, elbows, wrists, hips, and knees.
 The generator uses smooth periodic curves and action-specific trajectories.
 """
 from __future__ import annotations
@@ -69,8 +69,6 @@ def pose(action: int, phase: float, rng: np.random.Generator) -> np.ndarray:
 
     lk = lh + np.array([leg_l, 0.105])
     rk = rh + np.array([leg_r, 0.105])
-    la = lk + np.array([leg_l * 0.65, 0.12 + 0.015 * c])
-    ra = rk + np.array([leg_r * 0.65, 0.12 - 0.015 * c])
     points = np.stack([root, neck, head, ls, rs, le, re, lw, rw, lh, rh, lk, rk])
     # Keep all coordinates in a stable normalized canvas range.
     points[:, 0] = np.clip(points[:, 0], 0.05, 0.95)
