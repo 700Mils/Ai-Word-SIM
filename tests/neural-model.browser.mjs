@@ -21,6 +21,12 @@ try {
   });
 
   await page.locator("#localPixelPrompt").fill("a red mushroom");
+  // Seed the workspace with old art; a successful AI run must replace it.
+  const staleImage = await page.evaluate(() => {
+    const old = window.LocalPixelAI.generate({ prompt: "generic human warrior", width: 64, height: 64, seed: 1 });
+    window.AIArtEngine.loadLocalImage(old);
+    return window.AIArtEngine.state.frames[0];
+  });
   await page.locator("#loadNeuralModelBtn").click();
 
   await page.waitForFunction(() => {
@@ -48,6 +54,11 @@ try {
     "neural generation failed: " + generationStatus);
   assert.equal(await page.locator("#neuralModelVariations button").count(), 4,
     "neural model should return four usable variations");
+  const displayedAiImage = await page.evaluate(() => window.AIArtEngine.state.frames[0]);
+  assert.ok(displayedAiImage && displayedAiImage.startsWith("data:image/png;base64,"),
+    "first generated AI variation must be loaded into the main editor");
+  assert.notEqual(displayedAiImage, staleImage,
+    "main editor must replace the previous placeholder with a fresh AI result");
   assert.deepEqual(pageErrors, [], "neural model workflow must not report uncaught JavaScript errors");
   assert.deepEqual(consoleErrors, [], "neural model workflow must not report browser console errors");
 
