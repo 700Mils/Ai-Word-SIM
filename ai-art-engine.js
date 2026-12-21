@@ -10,7 +10,32 @@ let manualPlayback=null,imageLoadToken=0,autosaveTimer=null,currentProjectId=nul
 const $=id=>document.getElementById(id);
 function status(message,isError){const el=$("artStatus");if(el){el.textContent=message;el.className="status "+(isError?"error":"")}}
 function updateOnionSkin(){const ghost=$("onionSkinCanvas"),canvas=$("pixelCanvas");if(!ghost||!canvas)return;const enabled=state.onionSkin&&state.frames.length>1&&!canvas.hidden;if(!enabled){ghost.style.display="none";return}const previous=(state.frameIndex-1+state.frames.length)%state.frames.length;const image=new Image();image.onload=()=>{if(!state.onionSkin||state.frames.length<2)return;ghost.width=canvas.width;ghost.height=canvas.height;const g=ghost.getContext("2d");g.clearRect(0,0,ghost.width,ghost.height);g.globalAlpha=.45;g.drawImage(image,0,0,ghost.width,ghost.height);g.globalAlpha=1;ghost.style.display="block"};image.src=state.frames[previous]}
-function showImage(url){state.imageUrl=url;const token=++imageLoadToken;const img=$("resultImage");if(img){img.src=url;img.hidden=true}const canvas=$("pixelCanvas");if(canvas){const image=new Image();image.onload=()=>{if(token!==imageLoadToken)return;canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);canvas.hidden=false;updateOnionSkin()};image.onerror=()=>status("Could not display this image.",true);image.src=url}const preview=$("resultEmpty");if(preview)preview.hidden=true}
+function showImage(url){
+ state.imageUrl=url;
+ const token=++imageLoadToken;
+ const img=$("resultImage");if(img){img.src=url;img.hidden=true}
+ const canvas=$("pixelCanvas");
+ if(canvas){
+  // Do not let a fast click or drag edit the previous frame while the newly
+  // selected frame is still decoding.
+  canvas.style.pointerEvents="none";
+  const image=new Image();
+  image.onload=()=>{
+   if(token!==imageLoadToken)return;
+   canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+   const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);
+   canvas.hidden=false;canvas.style.pointerEvents="";
+   updateOnionSkin();
+  };
+  image.onerror=()=>{
+   if(token!==imageLoadToken)return;
+   canvas.style.pointerEvents="";
+   status("Could not display this image.",true);
+  };
+  image.src=url;
+ }
+ const preview=$("resultEmpty");if(preview)preview.hidden=true;
+}
 function renderFrames(){const strip=$("frameStrip");if(!strip)return;strip.innerHTML="";state.frames.forEach((src,i)=>{const btn=document.createElement("button");btn.type="button";btn.className="frame-thumb"+(i===state.frameIndex?" active":"");btn.title="Select frame "+(i+1);const img=document.createElement("img");img.src=src;img.alt="Animation frame "+(i+1);btn.append(img);btn.onclick=()=>{stopManualPlayback();captureManualFrame();state.frameIndex=i;showImage(state.frames[i]);renderFrames();updateManualFrameLabel()};strip.append(btn)});updateManualFrameLabel();updateOnionSkin()}
 function loadCanvasImage(){const canvas=$("pixelCanvas");if(!canvas||!state.imageUrl)return;const img=new Image();img.onload=()=>{canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;canvas.getContext("2d").drawImage(img,0,0)};img.src=state.imageUrl}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
