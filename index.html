@@ -369,6 +369,7 @@ function simulateFallbackCharacter(c){
 async function aiSimulationTurn(){
  if(aiTurnBusy)return;
  if(!characters.length){note("Add characters before starting the simulation.");return}
+ if(!characters.some(c=>c.aiEnabled!==false)){simulationTurn();return}
  aiTurnBusy=true;$("simStep").disabled=true;updateAIStatus("Characters are thinking…");
  try{
   const raw=await requestAI(buildWorldPrompt());
