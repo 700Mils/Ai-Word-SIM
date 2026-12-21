@@ -212,6 +212,10 @@ const $=id=>document.getElementById(id);let cols=16,rows=12,characters=[],select
 const board=$("board"),layer=$("characters");
 
 let animAction="rest",animFrames=[null],animFrame=0,animTool="pencil",animDrawing=false,animPreviewTimer=null,animGrid=true;const animCanvas=$("animCanvas"),animCtx=animCanvas.getContext("2d");
+// ============================================================================
+// 01. CHARACTER ANIMATION EDITOR
+// Frame capture, playback, sprite resizing, and animation timeline controls.
+// ============================================================================
 function currentChar(){return characters.find(c=>c.id===selected)}
 function frameFromCanvas(){return animCanvas.toDataURL("image/png")}
 function updateFrameStrip(){const strip=$("frameStrip");strip.innerHTML="";animFrames.forEach((src,i)=>{const btn=document.createElement("button");btn.className="editor-frame"+(i===animFrame?" active":"");btn.title="Frame "+(i+1);if(src){const im=document.createElement("img");im.src=src;btn.append(im)}else btn.textContent="Blank";btn.onclick=()=>{captureFrame();animFrame=i;showAnimFrame()};strip.append(btn)})}
@@ -240,12 +244,20 @@ $("saveAnim").onclick=()=>{const c=currentChar();if(!c){$("animStatus").textCont
 $("previewAnim").onclick=()=>{if(animPreviewTimer){clearInterval(animPreviewTimer);animPreviewTimer=null;$("previewAnim").textContent="▶ Preview";return}captureFrame();let i=0;$("previewAnim").textContent="■ Stop";animPreviewTimer=setInterval(()=>{animFrame=i%animFrames.length;showAnimFrame();i++},Number($("frameSpeed").value))};
 function resizeCharacterPixels(c,w,h){c.animations=c.animations||{};const resizeImage=src=>new Promise(resolve=>{if(!src)return resolve("");const im=new Image();im.onload=()=>{const temp=document.createElement("canvas");temp.width=w;temp.height=h;const cx=temp.getContext("2d");cx.imageSmoothingEnabled=false;cx.drawImage(im,0,0,w,h);resolve(temp.toDataURL("image/png"))};im.onerror=()=>resolve(src);im.src=src});const tasks=[];["rest","move"].forEach(action=>{const frames=c.animations[action]||[];tasks.push(Promise.all(frames.map(resizeImage)).then(out=>{c.animations[action]=out}))});if(c.sprite)tasks.push(resizeImage(c.sprite).then(out=>{c.sprite=out}));c.pixelWidth=w;c.pixelHeight=h;Promise.all(tasks).then(()=>{if(c.id===selected&&$("animationOverlay").classList.contains("open")){animCanvas.width=w;animCanvas.height=h;animFrames=(c.animations[animAction]||[]).slice();if(!animFrames.length)animFrames=[null];animFrame=0;showAnimFrame()}render();note(c.name+" resized to "+w+" × "+h+" pixels. Saved frames were scaled to fit.")})};
 setInterval(()=>{characters.forEach(c=>{const img=layer.querySelector('img[data-char-id="'+c.id+'"]');if(!img)return;const action=c.animState==="move"?"move":"rest";const frames=c.animations&&((c.animations[action]&&c.animations[action].length&&c.animations[action])||(c.animations.rest&&c.animations.rest.length&&c.animations.rest));if(frames&&frames.length){const speed=c.animationSpeed||200;const index=Math.floor(Date.now()/speed)%frames.length;if(img.src!==frames[index])img.src=frames[index];img.style.display="block";const initial=img.parentElement.querySelector(".initial");if(initial)initial.style.display="none"}else if(c.sprite){if(img.getAttribute("src")!==c.sprite)img.src=c.sprite;img.style.display="block";const initial=img.parentElement.querySelector(".initial");if(initial)initial.style.display="none"}else{img.style.display="none";const initial=img.parentElement.querySelector(".initial");if(initial)initial.style.display="block"}})},100);
+// ============================================================================
+// 02. LOCAL WORLD STATE AND SAVE UI
+// Snapshot creation, local save lists, and save refresh helpers.
+// ============================================================================
 function snapshot(){return {name:$("campaignName").value||"Untitled world",cols,rows,characters,mapData,log:$("log").innerHTML,turn:simTurn,events:eventHistory.slice(-200)}}
 function refreshSaves(){const saves=JSON.parse(localStorage.getItem("worldSimSaves")||"{}"),sel=$("campaignSelect");sel.innerHTML='<option value="">Choose a save…</option>';Object.keys(saves).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=saves[k].name+" · "+new Date(saves[k].updated).toLocaleString();sel.append(o)})}
 $("saveBtn").onclick=()=>{const saves=JSON.parse(localStorage.getItem("worldSimSaves")||"{}"),id=activeCampaign||("campaign-"+Date.now());saves[id]={...snapshot(),updated:Date.now()};localStorage.setItem("worldSimSaves",JSON.stringify(saves));activeCampaign=id;refreshSaves();$("campaignSelect").value=id;note("Campaign saved in this browser.")};
 $("newCampaign").onclick=()=>{if(!confirm("Start a new campaign? Save your current world first if you want to keep it."))return;stopStory();storyLines.splice(0,storyLines.length);triggeredStory.clear();renderStoryLines();cols=16;rows=12;characters=[];selected=null;mapData="";$("mapImage").removeAttribute("src");$("campaignName").value="New campaign";$("log").innerHTML="";activeCampaign="";sizeBoard();note("New campaign started.")};
 $("loadBtn").onclick=()=>{const id=$("campaignSelect").value;if(!id)return;const data=JSON.parse(localStorage.getItem("worldSimSaves")||"{}")[id];if(!data)return;activeCampaign=id;cols=data.cols;rows=data.rows;characters=data.characters||[];selected=null;mapData=data.mapData||"";$("mapImage").src=mapData;$("campaignName").value=data.name;$("log").innerHTML=data.log||"";sizeBoard();note("Campaign loaded.")};
 $("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(snapshot(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(snapshot().name.replace(/[^a-z0-9-_]/gi,"-")||"world")+".json";a.click();URL.revokeObjectURL(url);note("Campaign exported as JSON.")};
+// ============================================================================
+// 03. CORE WORLD CONTROLS
+// World commands, board sizing, rendering, movement, and character placement.
+// ============================================================================
 function command(){const raw=$("commandInput").value.trim();if(!raw)return;$("commandInput").value="";const moveMatch=raw.match(/^move\s+(.+?)\s+to\s+(\d+)\s*,\s*(\d+)$/i);const sayMatch=raw.match(/^say\s+(.+?)\s*:\s*(.+)$/i);const resizeMatch=raw.match(/^resize\s+(.+?)\s+to\s+(\d+)\s*x\s*(\d+)\s+pixels?$/i);if(resizeMatch){const c=characters.find(c=>c.name.toLowerCase()===resizeMatch[1].toLowerCase());if(!c){note("Unknown character: "+resizeMatch[1]);return}const w=Number(resizeMatch[2]),h=Number(resizeMatch[3]);if(w<8||w>256||h<8||h>256){note("Sprite dimensions must be between 8 and 256 pixels.");return}resizeCharacterPixels(c,w,h)}else if(moveMatch){const c=characters.find(c=>c.name.toLowerCase()===moveMatch[1].toLowerCase());if(!c){note("I can't find a character named "+moveMatch[1]+".");return}move(c,Number(moveMatch[2])-1,Number(moveMatch[3])-1)}else if(sayMatch){const c=characters.find(c=>c.name.toLowerCase()===sayMatch[1].toLowerCase());if(!c){note("I can't find a character named "+sayMatch[1]+".");return}showSubtitle({speaker:c.id,text:sayMatch[2]});note(c.name+": “"+sayMatch[2]+"”")}else if(/^wait$/i.test(raw)){note("The world waits. (Autonomous AI turns are coming in a later version.)")}else note("Command not recognised. Try: move Mira to 4, 5 or say Mira: Hello!");}
 $("runCommand").onclick=command;$("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")command()});
 const storyLines=[];let storyIndex=0,storyPlaying=false,storyTimer=null,triggeredStory=new Set(),speechVoices=[];
@@ -265,6 +277,10 @@ $("toggleGrid").onclick=()=>{showGrid=!showGrid;board.style.backgroundImage=show
 $("centerBtn").onclick=()=>{const w=$("boardWrap");w.scrollLeft=(board.offsetWidth-w.clientWidth)/2;w.scrollTop=(board.offsetHeight-w.clientHeight)/2};
 $("mapUpload").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{mapData=r.result;$("mapImage").src=mapData;scheduleAutosave();note("Map image imported. Characters remain in the world.")};r.readAsDataURL(f)};
 let currentDialogueLine=null;
+// ============================================================================
+// 04. DIALOGUE, STORY, AND VOICE
+// Character speech, portraits, subtitles, story playback, and voice selection.
+// ============================================================================
 function speakDialogue(line){if(!$("speechEnabled").checked||!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(line.text);const speaker=characters.find(c=>c.id===line.speaker);const voice=speechVoices.find(v=>v.name===(speaker&&speaker.voiceName?speaker.voiceName:$("voiceSelect").value));if(voice)u.voice=voice;u.rate=1;u.onstart=()=>{$("speechStatus").textContent="SPEAKING";$("speechStatus").classList.add("active")};u.onend=()=>{$("speechStatus").textContent="DIALOGUE";$("speechStatus").classList.remove("active")};u.onerror=()=>{$("speechStatus").textContent="DIALOGUE";$("speechStatus").classList.remove("active")};speechSynthesis.speak(u)}
 function renderSpeakerPortraits(activeSpeaker){const host=$("speakerPortraits");host.innerHTML="";const cast=characters.slice().sort((a,b)=>(a.id===activeSpeaker?-1:b.id===activeSpeaker?1:0)).slice(0,12);cast.forEach(c=>{const portrait=document.createElement("div");portrait.className="speaker-portrait"+(c.id===activeSpeaker?" active":"");portrait.title=c.name;const name=document.createElement("span");name.className="portrait-name";name.textContent=c.name;if(c.sprite){const img=document.createElement("img");img.src=c.sprite;img.alt=c.name;portrait.append(img)}else{const initial=document.createElement("span");initial.className="portrait-initial";initial.textContent=(c.name||"?").slice(0,1).toUpperCase();portrait.append(initial)}portrait.append(name);host.append(portrait)});if(!activeSpeaker){const narrator=document.createElement("div");narrator.className="speaker-portrait narrator active";narrator.title="Narrator";const mark=document.createElement("span");mark.className="portrait-initial";mark.textContent="✦";const name=document.createElement("span");name.className="portrait-name";name.textContent="Narrator";narrator.append(mark,name);host.append(narrator)}}
 function showSubtitle(line){currentDialogueLine=line;const c=characters.find(x=>x.id===line.speaker);$("subtitleSpeaker").textContent=c?c.name:"Narrator";$("subtitleText").textContent=line.text;$("subtitleBox").style.display=$("subtitleEnabled").checked?"block":"none";renderSpeakerPortraits(line.speaker||"");$("speechStatus").textContent="DIALOGUE";$("speechStatus").classList.remove("active");speakDialogue(line)}
@@ -284,6 +300,10 @@ const oldLoad=$("loadBtn").onclick;$("loadBtn").onclick=()=>{oldLoad();const id=
 // Persistent world systems: browser-local autosave, character archive, memories, relationships and simulation.
 const LIBRARY_KEY="worldSimCharacterLibraryV1",AUTO_KEY="worldSimAutosaveV1";
 let characterLibrary=JSON.parse(localStorage.getItem(LIBRARY_KEY)||"[]"),eventHistory=[],simTurn=0,simTimer=null;
+// ============================================================================
+// 05. CHARACTER LIBRARY AND WORLD HISTORY
+// Archive characters, render libraries, autosave scheduling, and social history.
+// ============================================================================
 function saveCharacterLibrary(){try{localStorage.setItem(LIBRARY_KEY,JSON.stringify(characterLibrary));renderLibrary()}catch(e){note("Character library could not save. Browser storage may be full; export a backup.")}}
 function archiveCharacter(c){const copy=JSON.parse(JSON.stringify(c));copy.archivedAt=Date.now();const old=characterLibrary.findIndex(x=>x.id===copy.id);if(old>=0)characterLibrary[old]=copy;else characterLibrary.unshift(copy);saveCharacterLibrary();scheduleAutosave()}
 function renderLibrary(){const host=$("characterLibrary");if(!host)return;host.innerHTML="";if(!characterLibrary.length){host.textContent="No archived characters yet.";return}characterLibrary.forEach(c=>{const row=document.createElement("div");row.className="library-row";const name=document.createElement("span");name.textContent=c.name;const restore=document.createElement("button");restore.textContent="Restore";restore.onclick=()=>{if(characters.some(x=>x.name.toLowerCase()===c.name.toLowerCase())){note("A character with that name is already in this world.");return}const copy=JSON.parse(JSON.stringify(c));if(characters.some(x=>x.id===copy.id))copy.id="char-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);copy.x=Math.min(cols-1,Math.max(0,copy.x||0));copy.y=Math.min(rows-1,Math.max(0,copy.y||0));delete copy.archivedAt;characters.push(copy);selected=copy.id;recordEvent(copy.name+" was restored from the character library.",[copy.id]);render();scheduleAutosave();note(copy.name+" restored.")};row.append(name,restore);host.append(row)})}
@@ -299,6 +319,10 @@ let aiTurnBusy=false;
 $("aiApiKey").value=sessionStorage.getItem(AI_KEY_SESSION)||"";
 $("aiApiKey").addEventListener("input",()=>{if($("aiApiKey").value.trim())sessionStorage.setItem(AI_KEY_SESSION,$("aiApiKey").value.trim());else sessionStorage.removeItem(AI_KEY_SESSION);updateAIStatus()});
 $("clearAIKey").onclick=()=>{$("aiApiKey").value="";sessionStorage.removeItem(AI_KEY_SESSION);updateAIStatus();note("AI key cleared from this tab.")};
+// ============================================================================
+// 06. WORLD AI AND SIMULATION
+// AI requests/prompts, world turns, needs, distance, and fallback simulation.
+// ============================================================================
 function updateAIStatus(message,kind=""){const el=$("aiStatus");el.textContent=message||($("aiApiKey").value.trim()?"API key ready · AI decisions enabled":"Not connected · Simulation uses the built-in behaviour system.");el.className="ai-status "+kind}
 async function requestAI(input){const key=$("aiApiKey").value.trim();if(!key)throw new Error("Enter your OpenAI API key first.");const model=$("aiModel").value.trim()||"gpt-6-luna";const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,input,store:false,max_output_tokens:1300,text:{format:{type:"json_object"}}})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error&&data.error.message?data.error.message:"API request failed ("+response.status+").");const output=data.output_text||(data.output||[]).flatMap(item=>item.content||[]).filter(part=>part.type==="output_text").map(part=>part.text).join("\n");if(!output)throw new Error("The model returned no text.");return output}
 $("testAI").onclick=async()=>{updateAIStatus("Testing model connection…");$("testAI").disabled=true;try{const answer=await requestAI("Reply with only the word READY.");updateAIStatus("Connected · Model replied: "+answer.trim().slice(0,50),"connected");note("AI model connection successful.")}catch(e){updateAIStatus("Connection failed · "+e.message,"error");note("AI connection failed: "+e.message)}finally{$("testAI").disabled=false}};
@@ -329,6 +353,10 @@ const SUPABASE_URL="https://bvyscotpnjatqxjfdfep.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_St-OgYB3SpKALctW-J4h6Q_WoShXfzc";
 const AUTH_CONFIRM_REDIRECT="https://700mils.github.io/Ai-Word-SIM/";
 let cloudClient=null,cloudUser=null;
+// ============================================================================
+// 07. ACCOUNT AND CLOUD WORLD MANAGEMENT
+// Supabase account UI, cloud world list/load/save, and local-world import.
+// ============================================================================
 function accountStatus(message){$("accountStatus").textContent=message}
 function updateAccountUI(){
  const signed=!!cloudUser;
@@ -443,6 +471,10 @@ initAccountSystem();
 /* Reliable multi-layer saves + structured GM/character systems. */
 const LOCAL_BACKUP_KEY="worldSimAutosaveBackupV1",LOCAL_QUEUE_KEY="worldSimCloudQueueV1";
 let cloudSyncTimer=null,cloudSyncBusy=false,cloudVersion=0,cloudWorldId=null,rollPending=null,rollQueue=[];
+// ============================================================================
+// 08. SAVE RECOVERY AND CLOUD SYNCHRONISATION
+// IndexedDB snapshots, safe backups, cloud mapping, retries, and restoration.
+// ============================================================================
 function idbOpen(){return new Promise((resolve,reject)=>{const req=indexedDB.open("AIWorldSimulatorSafeSaves",1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("snapshots"))db.createObjectStore("snapshots")};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function idbPut(key,value){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(value,key);tx.oncomplete=()=>{db.close();resolve(true)};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function idbGet(key){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readonly"),req=tx.objectStore("snapshots").get(key);req.onsuccess=()=>{db.close();resolve(req.result||null)};req.onerror=()=>{db.close();reject(req.error)}})}
@@ -519,6 +551,10 @@ restoreSafeSnapshot();
 
 /* Character editing: free-form descriptions remain readable to the AI. */
 const advancedFields={charSelfImage:"selfImage",charTraits:"traits",charFears:"fears",charSpeech:"speechStyle",charBackstory:"backstory",charPowers:"powersText",charSkills:"skillsText",charAbilities:"abilitiesText",charGMNotes:"gmNotes"};
+// ============================================================================
+// 09. CHARACTER ABILITIES AND ADVANCED EDITOR
+// Interpret ability descriptions, apply effects, and update character controls.
+// ============================================================================
 function getAbilities(c){return String(c.abilitiesText||"").split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split("|").map(x=>x.trim());if(p.length>1){return {name:p[0]||line,type:p[1]||"custom",description:p[2]||"",requiresRoll:/^(yes|true|roll)$/i.test(p[3]||""),damage:Number.isFinite(Number(p[4]))&&p[4]!==""?Math.max(0,Number(p[4])):null,range:Number.isFinite(Number(p[5]))&&p[5]!==""?Math.max(0,Number(p[5])):999,cost:Number.isFinite(Number(p[6]))&&p[6]!==""?Math.max(0,Number(p[6])):0,raw:line}}const m=line.match(/^([^(:]+?)\s*(?:\((.*)\))?$/),name=(m&&m[1]||line).trim(),description=(m&&m[2]||"").trim(),all=(name+" "+description).toLowerCase();let type="custom";if(/passive|always active|regenerat|enhanced senses/.test(all))type="passive";else if(/mind|mental|persuad|telepath|illusion|control thoughts/.test(all))type="mental";else if(/attack|strike|blast|damage|weapon|offen|fire|punch|slash/.test(all))type="attack";else if(/defen|shield|block|protect|resist/.test(all))type="defence";else if(/heal|restore|support|buff/.test(all))type="support";else if(/teleport|flight|move|speed|dash/.test(all))type="movement";else if(/summon/.test(all))type="summoning";else if(/transform|shapeshift/.test(all))type="transformation";const rm=all.match(/(\d+)\s*(?:tiles?|squares?|meters?|metres?)/),cm=all.match(/(?:costs?|energy)\s*(\d+)/);return {name,type,description,requiresRoll:/\b(roll|dice|d\d+|requires? a check)\b/.test(all),damage:null,range:rm?Number(rm[1]):999,cost:cm?Number(cm[1]):0,raw:line}})}
 
 function abilityDamage(line){const p=String(line||"").split("|").map(x=>x.trim());const n=Number(p[4]||0);return Number.isFinite(n)?Math.max(0,Math.min(999,n)):0}
@@ -554,6 +590,10 @@ $("charDefense").onchange=()=>{const c=currentChar();if(c){c.defense=Math.max(0,
 $("gmUseAbility").onclick=()=>{const c=currentChar(),a=c&&getAbilities(c).find(x=>x.name===$("charAttackChoice").value),t=characters.find(x=>x.id===$("gmAttackTarget").value);if(!c||!a)return note("Select a character and listed ability first.");if(a.type.toLowerCase()==="attack"&&!t)return note("Choose an attack target.");if(a.requiresRoll){rollPending={characterId:c.id,characterName:c.name,abilityName:a.name,action:{abilityName:a.name,targetId:t&&t.id}};updateDiceUI();note(c.name+" needs a GM roll for "+a.name+".");return}applyAbility(c,a,t);render();scheduleAutosave()};
 const renderWithAdvanced=render;
 render=function(){renderWithAdvanced();updateAdvancedUI();updateDiceUI()};
+// ============================================================================
+// 10. DICE AND CHARACTER ACTION CONTROL
+// Dice queue, modifiers, UI updates, and controlled AI actions.
+// ============================================================================
 function queueRoll(item){if(rollPending)rollQueue.push(item);else rollPending=item;updateDiceUI()}
 function updateDiceUI(){
  const c=currentChar();const die=$("gmDie");if(!die)return;
@@ -615,6 +655,10 @@ runWorldTurn=function(){if(characters.some(c=>c.aiEnabled!==false)&&$("aiApiKey"
 
 /* Pokémon-inspired battle mode: Game Master controls enemies; Fellowship acts independently. */
 const battle={active:false,turn:1,enemyId:null,fellowIds:[],lines:[],lineIndex:0,lastEnemyRoll:null,lastFellowRoll:null,pendingEnemyRoll:null,busy:false};
+// ============================================================================
+// 11. BATTLE MODE
+// Team selection, battle log/dialogue, health, rendering, turns, and resolution.
+// ============================================================================
 function battleTeams(){return {enemies:characters.filter(c=>c.role==="enemy"&&Number(c.health??100)>0),fellows:characters.filter(c=>(c.role||"ally")!=="enemy"&&Number(c.health??100)>0)}}
 function battleLog(line){battle.lines.push(String(line));battle.lines=battle.lines.slice(-40);const h=$("battleHistory");h.innerHTML="";battle.lines.slice(-6).reverse().forEach(x=>{const d=document.createElement("div");d.textContent=x;h.append(d)});$("battleText").textContent=line;$("battleSpeaker").textContent="BATTLE";$("battlePageHint").textContent="Press Next dialogue or choose an action"}
 function battleSay(c,line){if(!line)return;const msg=c.name+": "+String(line).slice(0,500);battle.lines.push(msg);battle.lines=battle.lines.slice(-40);const h=$("battleHistory");h.innerHTML="";battle.lines.slice(-6).reverse().forEach(x=>{const d=document.createElement("div");d.textContent=x;h.append(d)});$("battleSpeaker").textContent=c.name;$("battleText").textContent=String(line).slice(0,500);$("battlePageHint").textContent="Character dialogue"}
