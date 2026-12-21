@@ -23,7 +23,12 @@ try {
   const modelLoadStatus = await page.locator("#neuralModelStatus").textContent();
   assert.match(modelLoadStatus, /Neural model ready/, "neural runtime failed to load: " + modelLoadStatus);
   await page.locator("#generateNeuralModelBtn").click();
-  await page.locator("#neuralModelVariations button").nth(3).waitFor({ timeout: 240000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#neuralModelStatus")?.textContent || "";
+    return /Created 4 neural-model variations|Generation failed:/.test(status);
+  }, { timeout: 300000 });
+  const generationStatus = await page.locator("#neuralModelStatus").textContent();
+  assert.match(generationStatus, /Created 4 neural-model variations/, "neural generation failed: " + generationStatus);
   assert.equal(await page.locator("#neuralModelVariations button").count(), 4, "neural model should return four usable variations");
   await page.locator("#neuralModelVariations button").first().click();
 
