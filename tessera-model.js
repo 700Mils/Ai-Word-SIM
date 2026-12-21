@@ -92,9 +92,19 @@
       if (data.type === "result") {
         generating = false;
         setBusy();
+        const sprites = data.sprites || [];
+        if (!sprites.length) {
+          setStatus("Generation failed: the model returned no images. Please try again.", true);
+          return;
+        }
         $("neuralModelVariations").replaceChildren();
-        (data.sprites || []).forEach(addVariation);
-        setStatus("Created " + (data.sprites || []).length + " neural-model variations on this device.");
+        sprites.forEach(addVariation);
+        // Automatically put the first fresh AI result in the main workspace.
+        // Otherwise the previous procedural placeholder remains visible and
+        // makes it look as if the AI returned the old character again.
+        const firstVariation = $("neuralModelVariations").querySelector("button");
+        if (firstVariation) firstVariation.click();
+        setStatus("Created " + sprites.length + " new AI variations. Variation 1 is open in the editor; choose another below.");
         return;
       }
 
