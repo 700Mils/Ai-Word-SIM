@@ -67,7 +67,7 @@ try {
   assert.equal(await page.locator("#frameStrip .frame-thumb").count(), 2, "duplicate should create second frame");
 
   // Make frame 2 visibly different, then prove playback really advances and loops.
-  await page.locator("#pixelColor").fill("#ff0000");
+  await page.locator("#pixelColor").evaluate(el => { el.value = "#ff0000"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   await page.locator('[data-pixel-tool="fill"]').click();
   const fillBounds = await canvas.boundingBox();
   await page.mouse.click(fillBounds.x + 2, fillBounds.y + 2);
