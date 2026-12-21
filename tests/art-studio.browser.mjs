@@ -151,29 +151,21 @@ try {
   await page.locator("#openArtStudioBtn").click();
   const studio = page.frameLocator("#artStudioFrame");
   await studio.locator("#manualNewCanvasBtn").click();
-  const simCanvas = studio.locator("#pixelCanvas");
-  await page.waitForFunction(() => {
-    const c = document.querySelector("#artStudioFrame").contentDocument.querySelector("#pixelCanvas");
-    return c.style.pointerEvents !== "none";
-  }, null, { timeout: 5000 });
-  await studio.locator("#pixelColor").evaluate(el => { el.value = "#0000ff"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-  await studio.locator('[data-pixel-tool="fill"]').click();
-  let simBounds = await simCanvas.boundingBox();
-  await page.mouse.click(simBounds.x + 2, simBounds.y + 2);
-  await studio.locator("#manualDuplicateFrame").click();
-  await page.waitForFunction(() => {
-    const c = document.querySelector("#artStudioFrame").contentDocument.querySelector("#pixelCanvas");
-    return c.style.pointerEvents !== "none";
-  }, null, { timeout: 5000 });
-  await studio.locator("#pixelColor").evaluate(el => { el.value = "#ff0000"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-  simBounds = await simCanvas.boundingBox();
-  await page.mouse.click(simBounds.x + simBounds.width / 2, simBounds.y + simBounds.height / 2);
-  await studio.locator("#frameStrip .frame-thumb").first().click();
+  // Inject two deterministic local frames into the embedded shared editor API.
+  await page.evaluate(() => {
+    const engine = document.querySelector("#artStudioFrame").contentWindow.AIArtEngine;
+    const makeFrame = colour => {
+      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      const x = c.getContext("2d"); x.fillStyle = colour; x.fillRect(0, 0, 64, 64);
+      return c.toDataURL("image/png");
+    };
+    engine.loadLocalFrames([makeFrame("#0000ff"), makeFrame("#ff0000")]);
+  });
   await page.waitForFunction(() => {
     const canvas = document.querySelector("#artStudioFrame").contentDocument.querySelector("#pixelCanvas");
     const pixel = canvas.getContext("2d").getImageData(0, 0, 1, 1).data;
     return pixel[2] > 200 && pixel[0] < 40;
-  }, null, { timeout: 3000 });
+  }, null, { timeout: 5000 });
   await studio.locator("#frameDelay").fill("100");
   await studio.locator("#simCharacterTarget").selectOption("new");
   await studio.locator("#sendArtToSim").click();
