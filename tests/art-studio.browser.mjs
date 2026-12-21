@@ -17,6 +17,10 @@ try {
   await page.locator("#manualNewCanvasBtn").click();
   const canvas = page.locator("#pixelCanvas");
   await canvas.waitFor({ state: "visible" });
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#pixelCanvas");
+    return c.width === 64 && c.height === 64 && c.style.pointerEvents !== "none";
+  }, null, { timeout: 5000 });
   assert.equal(await canvas.evaluate(c => c.width), 64, "new canvas should be 64px wide by default");
 
   // Import an existing PNG and confirm the editor preserves its real dimensions.
@@ -28,9 +32,17 @@ try {
   await page.locator("#manualImageUpload").setInputFiles({
     name: "existing-character.png", mimeType: "image/png", buffer: Buffer.from(importedPng, "base64")
   });
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#pixelCanvas");
+    return c.width === 8 && c.height === 12 && c.style.pointerEvents !== "none";
+  }, null, { timeout: 5000 });
   assert.equal(await canvas.evaluate(c => c.width), 8, "imported drawing width should be preserved");
   assert.equal(await canvas.evaluate(c => c.height), 12, "imported drawing height should be preserved");
   await page.locator("#manualNewCanvasBtn").click();
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#pixelCanvas");
+    return c.width === 64 && c.height === 64 && c.style.pointerEvents !== "none";
+  }, null, { timeout: 5000 });
 
   const bounds = await canvas.boundingBox();
   assert.ok(bounds && bounds.width > 0, "canvas must have a visible drawing area");
@@ -47,6 +59,7 @@ try {
 
   await page.locator("#manualDuplicateFrame").click();
   assert.equal(await page.locator("#frameStrip .frame-thumb").count(), 2, "duplicate should create second frame");
+  await page.waitForFunction(() => document.querySelector("#pixelCanvas").style.pointerEvents !== "none", null, { timeout: 5000 });
 
   // Make frame 2 visibly different, then prove playback really advances and loops.
   await page.locator("#pixelColor").evaluate(el => { el.value = "#ff0000"; el.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -134,11 +147,19 @@ try {
   const studio = page.frameLocator("#artStudioFrame");
   await studio.locator("#manualNewCanvasBtn").click();
   const simCanvas = studio.locator("#pixelCanvas");
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#artStudioFrame").contentDocument.querySelector("#pixelCanvas");
+    return c.style.pointerEvents !== "none";
+  }, null, { timeout: 5000 });
   await studio.locator("#pixelColor").evaluate(el => { el.value = "#0000ff"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   await studio.locator('[data-pixel-tool="fill"]').click();
   let simBounds = await simCanvas.boundingBox();
   await page.mouse.click(simBounds.x + 2, simBounds.y + 2);
   await studio.locator("#manualDuplicateFrame").click();
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#artStudioFrame").contentDocument.querySelector("#pixelCanvas");
+    return c.style.pointerEvents !== "none";
+  }, null, { timeout: 5000 });
   await studio.locator("#pixelColor").evaluate(el => { el.value = "#ff0000"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   simBounds = await simCanvas.boundingBox();
   await page.mouse.click(simBounds.x + simBounds.width / 2, simBounds.y + simBounds.height / 2);
