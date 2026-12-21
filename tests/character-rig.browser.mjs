@@ -44,6 +44,9 @@ try{
  await page.waitForFunction(()=>window.AICharacterRig?.getParts().length===5,{},{timeout:5000});
  const separatedParts=await page.evaluate(()=>window.AICharacterRig.getParts().slice(2));
  assert.equal(separatedParts.length,3,"three disconnected opaque regions should become three layers");
+ await page.locator("#rigSelectedPart").selectOption("3");
+ await page.locator("#rigPartName").fill("arm-left");
+ assert.equal(await page.evaluate(()=>window.AICharacterRig.getParts()[3].name),"arm-left","layer names should be editable for motion mapping");
  assert.deepEqual(separatedParts.map(p=>[p.width,p.height]),[[5,5],[5,7],[6,6]]);
  assert.deepEqual(errors,[]);
  console.log("PASS: independent transparent layers, transforms and 24-frame animation.");
