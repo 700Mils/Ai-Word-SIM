@@ -14,11 +14,30 @@ try {
   await canvas.waitFor({ state: "visible" });
   assert.equal(await canvas.evaluate(c => c.width), 64, "new canvas should be 64px wide by default");
 
+  // Import an existing PNG and confirm the editor preserves its real dimensions.
+  const importedPng = await page.evaluate(() => {
+    const c = document.createElement("canvas"); c.width = 8; c.height = 12;
+    const x = c.getContext("2d"); x.fillStyle = "#e24"; x.fillRect(1, 1, 5, 8);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await page.locator("#manualImageUpload").setInputFiles({
+    name: "existing-character.png", mimeType: "image/png", buffer: Buffer.from(importedPng, "base64")
+  });
+  assert.equal(await canvas.evaluate(c => c.width), 8, "imported drawing width should be preserved");
+  assert.equal(await canvas.evaluate(c => c.height), 12, "imported drawing height should be preserved");
+  await page.locator("#manualNewCanvasBtn").click();
+
   const bounds = await canvas.boundingBox();
   assert.ok(bounds && bounds.width > 0, "canvas must have a visible drawing area");
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.down();
   await page.mouse.move(bounds.x + bounds.width / 2 + 18, bounds.y + bounds.height / 2 + 12);
+  await page.mouse.up();
+  await page.locator('[data-pixel-tool="ellipse"]').click();
+  const ellipseBounds = await canvas.boundingBox();
+  await page.mouse.move(ellipseBounds.x + 12, ellipseBounds.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(ellipseBounds.x + 38, ellipseBounds.y + 34);
   await page.mouse.up();
 
   await page.locator("#manualDuplicateFrame").click();
@@ -71,7 +90,17 @@ try {
   await studio.locator("#simCharacterTarget").selectOption("new");
   await studio.locator("#sendArtToSim").click();
   await page.locator("#artStudioOverlay").waitFor({ state: "hidden", timeout: 10000 });
-  assert.ok(await page.locator(".character").count() > beforeCharacters, "studio should create a new simulator character");
+  const afterNewCharacter = await page.locator(".character").count();
+  assert.ok(afterNewCharacter > beforeCharacters, "studio should create a new simulator character");
+
+  // Reopen the studio and send to the selected character; it should update, not duplicate.
+  await page.locator("#openArtStudioBtn").click();
+  const studioAgain = page.frameLocator("#artStudioFrame");
+  await studioAgain.locator("#manualNewCanvasBtn").click();
+  await studioAgain.locator("#simCharacterTarget").selectOption("selected");
+  await studioAgain.locator("#sendArtToSim").click();
+  await page.locator("#artStudioOverlay").waitFor({ state: "hidden", timeout: 10000 });
+  assert.equal(await page.locator(".character").count(), afterNewCharacter, "sending to selected character should not create a duplicate");
 
   assert.deepEqual(pageErrors, [], "browser must not report uncaught JavaScript errors");
   console.log("PASS: editor boot, drawing, duplicate frame, onion skin, playback stop, autosave recovery, project save/reload, PNG/GIF/spritesheet exports, simulator character import.");
