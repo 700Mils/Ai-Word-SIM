@@ -16,7 +16,12 @@ try {
 
   // Exercise the actual local neural model, not only its UI wiring.
   await page.locator("#loadNeuralModelBtn").click();
-  await page.getByText(/Neural model ready/).waitFor({ timeout: 240000 });
+  await page.waitForFunction(() => {
+    const text = document.querySelector("#neuralModelStatus")?.textContent || "";
+    return /Neural model ready|Could not load the model/.test(text);
+  }, { timeout: 240000 });
+  const modelLoadStatus = await page.locator("#neuralModelStatus").textContent();
+  assert.match(modelLoadStatus, /Neural model ready/, "neural runtime failed to load: " + modelLoadStatus);
   await page.locator("#generateNeuralModelBtn").click();
   await page.locator("#neuralModelVariations button").nth(3).waitFor({ timeout: 240000 });
   assert.equal(await page.locator("#neuralModelVariations button").count(), 4, "neural model should return four usable variations");
