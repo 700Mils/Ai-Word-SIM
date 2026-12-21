@@ -17,7 +17,7 @@ jobs:
           cache: pip
           cache-dependency-path: ai-motion/requirements.txt
       - name: Install local training dependencies
-        run: python -m pip install --upgrade pip && python -m pip install numpy torch onnx
+        run: python -m pip install --upgrade pip && python -m pip install numpy onnx && python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Test model output
         working-directory: ai-motion
         run: python test_model.py
