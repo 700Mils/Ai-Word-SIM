@@ -61,10 +61,50 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 #gmDie.roll-pending{transform:scale(1.055);box-shadow:0 0 0 2px #75d6b055,0 0 22px #75d6b077;animation:diceGlow 1.4s ease-in-out infinite}
 @keyframes diceGlow{50%{box-shadow:0 0 0 3px #75d6b044,0 0 26px #75d6b099}}
 #accountStatus[data-save="saving"]{color:#e7c87a}#accountStatus[data-save="saved"]{color:#75d6b0}#accountStatus[data-save="error"]{color:#ff9c9c}
+
+/* Pokémon-inspired Fellowship battle view */
+#openBattleBtn{background:#29465a;border-color:#6d9ab5}
+#battleOverlay{position:fixed;inset:0;z-index:10000;background:#080d13f5;display:none;align-items:center;justify-content:center;padding:14px}
+#battleOverlay.open{display:flex}
+.battle-shell{width:min(1100px,100%);height:min(760px,96vh);display:flex;flex-direction:column;background:#e8e5d5;color:#202a34;border:5px solid #283544;border-radius:16px;box-shadow:0 24px 90px #000b;overflow:hidden;font-family:ui-monospace,Consolas,monospace}
+.battle-top{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#263746;color:#f2f5f4}
+.battle-field{position:relative;flex:1;min-height:300px;overflow:hidden;background:linear-gradient(#a9d6df 0%,#d9e8d2 54%,#8cae78 54%,#6b8c62 100%)}
+.battle-field:before{content:"";position:absolute;left:-10%;top:14%;width:65%;height:35%;background:#f4f0d5;border-radius:50%;opacity:.5;filter:blur(16px)}
+.battle-platform{position:absolute;border-radius:50%;background:radial-gradient(ellipse,#7f9d68 0%,#a4b78a 54%,#d3d9bd 72%,transparent 74%);width:42%;height:22%}
+.battle-platform.enemy{right:4%;top:18%}.battle-platform.fellow{left:4%;bottom:7%;width:48%;height:25%}
+.battle-mon{position:absolute;display:flex;align-items:center;gap:10px;max-width:48%;z-index:2}
+.battle-mon.enemy{right:5%;top:5%}.battle-mon.fellow{left:5%;bottom:20%;flex-direction:row-reverse}
+.battle-sprite{width:clamp(76px,15vw,150px);height:clamp(76px,15vw,150px);object-fit:contain;image-rendering:pixelated;filter:drop-shadow(2px 5px 2px #24352b66)}
+.battle-fallback{width:100px;height:100px;border-radius:24px;background:#496c83;color:white;display:grid;place-items:center;font-size:42px;border:4px solid #e9f0e4;box-shadow:0 8px 18px #26374655}
+.battle-info{background:#f5f4e9;border:3px solid #384957;border-radius:12px;padding:8px 11px;min-width:150px;max-width:220px;box-shadow:3px 4px 0 #33424d55}
+.battle-info strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battle-hp{height:9px;background:#aeb8a7;border:1px solid #66746c;border-radius:10px;margin:7px 0 3px;overflow:hidden}
+.battle-hp span{display:block;height:100%;background:#6ebc66;transition:width .3s}
+.battle-hp span.low{background:#e2b84d}.battle-hp span.critical{background:#d95e56}
+.battle-meta{font-size:11px;color:#52616b}
+.battle-dice{position:absolute;top:10px;left:10px;z-index:4;background:#273b4b;color:white;border:2px solid #8eacb9;border-radius:12px;padding:8px;min-width:165px;box-shadow:0 5px 15px #1d2d3566}
+.battle-dice button{width:100%;font-size:17px;font-weight:900;background:#49657a;border-color:#a9c5d0}
+.battle-dice button.roll-pending{animation:diceGlow 1.1s infinite;transform:scale(1.04)}
+.battle-roll-line{font-size:11px;margin-top:5px;line-height:1.35;color:#e3edf0;overflow-wrap:anywhere}
+.battle-bottom{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(210px,.8fr);gap:10px;padding:10px;background:#d7d5c7;border-top:3px solid #43515a}
+.battle-dialogue{background:#f8f8f2;border:3px solid #354653;border-radius:12px;padding:12px;min-height:110px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 0 0 0 2px #d4d9d0}
+.battle-dialogue strong{font-size:13px;color:#31546a;margin-bottom:5px}.battle-dialogue p{margin:0;line-height:1.45;font-size:14px;min-height:42px;white-space:pre-wrap}
+.battle-dialogue small{align-self:flex-end;color:#61717a}
+.battle-menu{background:#f8f8f2;border:3px solid #354653;border-radius:12px;padding:9px;display:grid;grid-template-columns:1fr 1fr;gap:7px;align-content:center}
+.battle-menu button{background:#edf0e9;color:#263746;border:2px solid #89999b;font-weight:800;padding:10px 6px}
+.battle-menu button:disabled{opacity:.4}
+.battle-controls{display:flex;gap:7px;flex-wrap:wrap;padding:8px 10px;background:#263746}
+.battle-controls select,.battle-controls input{min-width:0;flex:1;background:#f8f8f2;color:#25333c;border:2px solid #83949b;border-radius:7px;padding:8px}
+.battle-controls button{background:#5d8290;border-color:#a9c4c7}
+.battle-history{max-height:72px;overflow:auto;padding:5px 12px;background:#c7c9bb;color:#3d4c53;font-size:11px}
+.battle-history div{padding:2px 0;border-bottom:1px solid #9ca79d}
+.battle-close{background:#814c4c!important;border-color:#c99a9a!important}
+@media(max-width:650px){#battleOverlay{padding:0}.battle-shell{height:100vh;border-radius:0;border-width:3px}.battle-field{min-height:260px}.battle-bottom{grid-template-columns:1fr;gap:7px}.battle-menu{grid-template-columns:repeat(4,1fr)}.battle-menu button{font-size:11px;padding:8px 3px}.battle-info{min-width:120px;padding:6px 8px}.battle-info strong{font-size:12px}.battle-dice{min-width:128px;padding:6px}.battle-roll-line{font-size:10px}.battle-controls select,.battle-controls input{flex-basis:40%}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script></head>
 <body>
-<header><div class="brand"><div class="mark">W</div><div>AI World Simulator<small>World builder · prototype 0.1</small></div></div><div class="actions"><button id="saveBtn">Save campaign</button><button id="exportBtn">Export</button></div></header>
+<header><div class="brand"><div class="mark">W</div><div>AI World Simulator<small>World builder · prototype 0.1</small></div></div><div class="actions"><button id="openBattleBtn">⚔ Battle</button><button id="saveBtn">Save campaign</button><button id="exportBtn">Export</button></div></header>
 <main>
 <aside class="panel">
  
@@ -132,6 +172,25 @@ label{display:block;font-size:12px;color:#bdcbd8;margin:10px 0 5px}input,select,
 <div class="section"><h2>Game Master console</h2><p class="hint">Give simple world commands and watch characters respond to the world.</p><div id="log" aria-live="polite"><p class="logline">Welcome, Game Master. Your world is waiting.</p></div><div class="command"><input id="commandInput" placeholder="move Mira to 4, 5"><button class="primary" id="runCommand">Run</button></div><p class="hint" style="margin-top:8px">Try: <b>move Alex to 4, 5</b> · <b>resize Alex to 32 x 48 pixels</b> · <b>say Alex: Hello!</b> · <b>wait</b></p></div>
 </aside>
 </main>
+
+<div id="battleOverlay" aria-modal="true" role="dialog" aria-label="Battle mode">
+ <div class="battle-shell">
+  <div class="battle-top"><strong>⚔ FELLOWSHIP BATTLE</strong><span id="battleTurnLabel">Turn 1</span><button class="battle-close" id="battleClose">Exit battle</button></div>
+  <div class="battle-field">
+   <div class="battle-platform enemy"></div><div class="battle-platform fellow"></div>
+   <div class="battle-dice"><div style="font-size:10px;font-weight:900;letter-spacing:1px">GAME MASTER · ENEMY DIE</div><button id="battleEnemyDie">🎲 Roll enemy</button><div class="battle-roll-line" id="battleEnemyRoll">No enemy roll yet</div><div class="battle-roll-line" id="battleFellowRoll">Fellowship rolls appear here</div></div>
+   <div class="battle-mon enemy" id="battleEnemyMon"></div><div class="battle-mon fellow" id="battleFellowMon"></div>
+  </div>
+  <div class="battle-history" id="battleHistory"></div>
+  <div class="battle-bottom">
+   <div class="battle-dialogue"><div><strong id="battleSpeaker">BATTLE</strong><p id="battleText">The Fellowship encounters an enemy!</p></div><small id="battlePageHint">Choose an action</small></div>
+   <div class="battle-menu"><button id="battleFight">FIGHT</button><button id="battleTalk">TALK</button><button id="battleInspect">INSPECT</button><button id="battleWait">WAIT</button></div>
+  </div>
+  <div class="battle-controls" id="battleFightControls" style="display:none"><select id="battleAbility"></select><select id="battleTarget"></select><button id="battleDoAttack">Use ability</button><button id="battleCancel">Back</button></div>
+  <div class="battle-controls" id="battleTalkControls" style="display:none"><select id="battleSpeakerSelect"></select><input id="battleSayInput" maxlength="500" placeholder="Write what this character says…"><button id="battleSayBtn">Say it</button><button id="battleCancelTalk">Back</button></div>
+  <div class="battle-controls"><button id="battleFellowTurn">Fellowship turn (AI)</button><button id="battleNext">Next dialogue</button></div>
+ </div>
+</div>
 
 <div class="editor-overlay" id="animationOverlay" aria-modal="true" role="dialog" aria-label="Character animation editor">
 <div class="editor-head"><div><b id="editorTitle">Character animation editor</b><div class="status">Full-screen pixel workspace · changes apply to the selected character</div></div><div class="actions"><button id="editorClose">Close editor</button></div></div>
@@ -551,6 +610,36 @@ async function controlledAITurn(){
  finally{aiTurnBusy=false;$("simStep").disabled=false}
 }
 runWorldTurn=function(){if(characters.some(c=>c.aiEnabled!==false)&&$("aiApiKey").value.trim())return controlledAITurn();return simulationTurn()};
+
+
+/* Pokémon-inspired battle mode: Game Master controls enemies; Fellowship acts independently. */
+const battle={active:false,turn:1,enemyId:null,fellowIds:[],lines:[],lineIndex:0,lastEnemyRoll:null,lastFellowRoll:null,busy:false};
+function battleTeams(){return {enemies:characters.filter(c=>c.role==="enemy"&&Number(c.health??100)>0),fellows:characters.filter(c=>(c.role||"ally")!=="enemy"&&Number(c.health??100)>0)}}
+function battleLog(line){battle.lines.push(String(line));battle.lines=battle.lines.slice(-40);const h=$("battleHistory");h.innerHTML="";battle.lines.slice(-6).reverse().forEach(x=>{const d=document.createElement("div");d.textContent=x;h.append(d)});$("battleText").textContent=line;$("battleSpeaker").textContent="BATTLE";$("battlePageHint").textContent="Press Next dialogue or choose an action"}
+function battleSay(c,line){if(!line)return;const msg=c.name+": "+String(line).slice(0,500);battle.lines.push(msg);battle.lines=battle.lines.slice(-40);const h=$("battleHistory");h.innerHTML="";battle.lines.slice(-6).reverse().forEach(x=>{const d=document.createElement("div");d.textContent=x;h.append(d)});$("battleSpeaker").textContent=c.name;$("battleText").textContent=String(line).slice(0,500);$("battlePageHint").textContent="Character dialogue"}
+function battleHp(c){const hp=Math.max(0,Number(c.health??100)),max=Math.max(1,Number(c.maxHealth||100)),pct=Math.max(0,Math.min(100,hp/max*100));return '<div class="battle-hp"><span class="'+(pct<25?"critical":pct<50?"low":"")+'" style="width:'+pct+'%"></span></div><div class="battle-meta">'+hp+' / '+max+' HP</div>'}
+function battleMonMarkup(c,side){const el=$(side==="enemy"?"battleEnemyMon":"battleFellowMon");if(!c){el.innerHTML='<div class="battle-info">No '+(side==="enemy"?"enemy":"Fellowship member")+' available</div>';return}let sprite=c.sprite?'<img class="battle-sprite" src="'+c.sprite+'" alt="">':'<div class="battle-fallback">'+String(c.name||"?").slice(0,1).toUpperCase()+'</div>';const info='<div class="battle-info"><strong>'+escapeHTML(c.name)+'</strong>'+battleHp(c)+'<div class="battle-meta">'+(side==="enemy"?"ENEMY":"FELLOWSHIP")+'</div></div>';el.innerHTML=sprite+info}
+function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function battleRefresh(){const t=battleTeams();battle.fellowIds=t.fellows.map(c=>c.id);let enemy=characters.find(c=>c.id===battle.enemyId&&Number(c.health??100)>0)||t.enemies[0]||null;battle.enemyId=enemy&&enemy.id||null;const fellow=t.fellows.find(c=>c.id===battle.fellowIds[0])||null;battleMonMarkup(enemy,"enemy");battleMonMarkup(fellow,"fellow");$("battleTurnLabel").textContent="Turn "+battle.turn+" · "+t.fellows.length+" Fellowship / "+t.enemies.length+" enemies";const a=$("battleAbility");a.innerHTML="";if(enemy){getAbilities(enemy).forEach(x=>{const o=document.createElement("option");o.value=x.name;o.textContent=x.name+" · "+x.type;a.append(o)})}if(!a.options.length){const o=document.createElement("option");o.textContent="No abilities defined";o.value="";a.append(o)}const target=$("battleTarget");target.innerHTML="";t.fellows.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name+" · "+Number(c.health??100)+" HP";target.append(o)});const sp=$("battleSpeakerSelect");sp.innerHTML="";characters.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name;sp.append(o)});$("battleEnemyRoll").textContent=battle.lastEnemyRoll||"No enemy roll yet";$("battleFellowRoll").textContent=battle.lastFellowRoll||"Fellowship rolls appear here";$("battleDoAttack").disabled=!enemy||!t.fellows.length||!a.value;$("battleFellowTurn").disabled=!t.fellows.length||!t.enemies.length}
+function battleOpen(){const t=battleTeams();if(!t.enemies.length||!t.fellows.length){note("Battle mode needs at least one living Enemy and one living Fellowship character. Set character roles in Advanced character control.");return}battle.active=true;battle.turn=1;battle.enemyId=t.enemies[0].id;battle.lines=[];battle.lastEnemyRoll=null;battle.lastFellowRoll=null;$("battleOverlay").classList.add("open");battleRefresh();battleLog("A battle begins! "+t.fellows.map(c=>c.name).join(", ")+" face "+t.enemies.map(c=>c.name).join(", ")+".");}
+function battleClose(){battle.active=false;$("battleOverlay").classList.remove("open")}
+$("openBattleBtn").onclick=battleOpen;$("battleClose").onclick=battleClose;
+$("battleFight").onclick=()=>{$("battleFightControls").style.display="flex";$("battleTalkControls").style.display="none";battleRefresh()};
+$("battleTalk").onclick=()=>{$("battleTalkControls").style.display="flex";$("battleFightControls").style.display="none"};
+$("battleCancel").onclick=()=>{$("battleFightControls").style.display="none"};
+$("battleCancelTalk").onclick=()=>{$("battleTalkControls").style.display="none"};
+$("battleInspect").onclick=()=>{const t=battleTeams(),e=characters.find(c=>c.id===battle.enemyId);battleLog(e?e.name+" · "+Number(e.health??100)+" HP · Defence "+Number(e.defense||0)+". Fellowship: "+t.fellows.map(c=>c.name+" ("+Number(c.health??100)+" HP)").join(", "):"No enemy remains.")};
+$("battleWait").onclick=()=>{battleLog("The enemy and Fellowship watch each other carefully.");};
+$("battleSayBtn").onclick=()=>{const c=characters.find(x=>x.id===$("battleSpeakerSelect").value),line=$("battleSayInput").value.trim();if(!c||!line)return;battleSay(c,line);$("battleSayInput").value="";$("battleTalkControls").style.display="none"};
+$("battleNext").onclick=()=>{const h=battle.lines;if(h.length){battle.lineIndex=(battle.lineIndex+1)%h.length;const line=h[battle.lineIndex];$("battleSpeaker").textContent="BATTLE LOG";$("battleText").textContent=line}};
+function battleRoll(c){const sides=Math.max(2,Math.min(100,Number(c.dieSides||20))),face=1+Math.floor(Math.random()*sides),mod=Number(c.dieModifier||0);return {face,mod,total:face+mod,sides}}
+function battleApply(c,a,target,roll){const desc=(a.description||"").toLowerCase(),name=(a.name||"").toLowerCase(),kind=(a.type||"").toLowerCase();const passive=/passive|always|aura|regenerat|resist|immune|enhanced senses/i.test(kind+" "+desc+" "+name);if(passive){battleSay(c,a.name+" is passive and remains active.");return}if(!target){battleSay(c,c.name+" uses "+a.name+".");return}const raw=String(c.abilitiesText||"").split("\n").find(x=>x.trim().split("|")[0].trim()===a.name)||"",parts=raw.split("|").map(x=>x.trim());let damage=Number(parts[4]);if(!Number.isFinite(damage)||parts[4]===""){const m=(desc+" "+name).match(/(\d+)\s*(?:damage|hp)/i);damage=m?Number(m[1]):(/attack|strike|blast|slash|fire|hit|punch|beam|bite/i.test(kind+" "+name+" "+desc)?10:0)}damage=Math.max(0,Math.min(999,damage));if(/heal|restore|regenerat/i.test(name+" "+desc)){const amount=damage||10;target.health=Math.min(Number(target.maxHealth||100),Number(target.health??100)+amount);battleSay(c,c.name+" uses "+a.name+"! "+target.name+" recovers "+amount+" HP.");}else if(/attack|offen|damage|physical|mental/i.test(kind+" "+desc+" "+name)||damage>0){const dealt=Math.max(0,damage-Number(target.defense||0));target.health=Math.max(0,Number(target.health??100)-dealt);battleSay(c,c.name+" uses "+a.name+"! "+target.name+" takes "+dealt+" damage.");}else battleSay(c,c.name+" uses "+a.name+" on "+target.name+".");}
+$("battleEnemyDie").onclick=()=>{const e=characters.find(c=>c.id===battle.enemyId&&Number(c.health??100)>0);if(!e)return battleLog("No living enemy to roll for.");const r=battleRoll(e);battle.lastEnemyRoll=e.name+" rolled d"+r.sides+": "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();battleLog(battle.lastEnemyRoll+" (Game Master roll).");$("battleEnemyDie").classList.add("roll-pending");setTimeout(()=>$("battleEnemyDie").classList.remove("roll-pending"),450)};
+$("battleDoAttack").onclick=()=>{const e=characters.find(c=>c.id===battle.enemyId),a=e&&getAbilities(e).find(x=>x.name===$("battleAbility").value),t=characters.find(c=>c.id===$("battleTarget").value);if(!e||!a||!t)return battleLog("Choose an enemy ability and a Fellowship target.");const r=battleRoll(e);battle.lastEnemyRoll=e.name+" · d"+r.sides+" → "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();const dc=Number($("diceDC")?.value||10);if(r.total<dc){battleLog(e.name+" tries "+a.name+", but the roll "+r.total+" misses the DC "+dc+".");}else{battleApply(e,a,t,r);if(a.requiresRoll)battleLog(e.name+" rolled "+r.total+" and succeeds with "+a.name+".");}battleRefresh();render();scheduleAutosave();if(!battleTeams().fellows.length)battleLog("The enemy side wins!");};
+async function battleFellowTurn(){if(battle.busy)return;const t=battleTeams();if(!t.fellows.length||!t.enemies.length)return battleLog("The battle is over.");battle.busy=true;$("battleFellowTurn").disabled=true;try{let actions=[];if($("aiApiKey").value.trim()){const prompt="You control the Fellowship in a turn-based battle. Stay true to each character's personality, relationships, goals and instructions. Characters may speak naturally, mock enemies, argue, joke, encourage each other, or react. Select only listed abilities; do not invent abilities. Pick a living enemy target. Return ONLY JSON {actions:[{id,abilityName,targetId,dialogue}]} . Fellowship: "+JSON.stringify(t.fellows.map(c=>({id:c.id,name:c.name,personality:c.personality,behaviour:c.behaviour,goal:c.goal,speechStyle:c.speechStyle,gmNotes:c.gmNotes,abilities:getAbilities(c),health:c.health,relationships:c.relationships})))+" Enemies: "+JSON.stringify(t.enemies.map(c=>({id:c.id,name:c.name,health:c.health,abilities:getAbilities(c)})))+" Recent battle log: "+JSON.stringify(battle.lines.slice(-8));const raw=await requestAI(prompt);const obj=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));actions=Array.isArray(obj.actions)?obj.actions:[]}else{actions=t.fellows.map(c=>({id:c.id,abilityName:(getAbilities(c).find(a=>!/passive/i.test(a.type+" "+a.description))||{}).name,targetId:t.enemies[0].id,dialogue:Math.random()<.5?["Stay behind me!","Is that supposed to scare us?","I've got this.","Keep your guard up!"][Math.floor(Math.random()*4)]:null}))}
+for(const c of t.fellows){const a=actions.find(x=>x.id===c.id);if(!a)continue;if(a.dialogue)battleSay(c,a.dialogue);const ability=getAbilities(c).find(x=>x.name.toLowerCase()===String(a.abilityName||"").toLowerCase());const target=t.enemies.find(x=>x.id===a.targetId)||t.enemies[0];if(ability){const r=battleRoll(c);battle.lastFellowRoll=c.name+" · d"+r.sides+" → "+r.face+" + "+r.mod+" = "+r.total;battleRefresh();const dc=Number($("diceDC")?.value||10);if(ability.requiresRoll&&r.total<dc){battleSay(c,c.name+" fails to land "+ability.name+" (roll "+r.total+", DC "+dc+").")}else battleApply(c,ability,target,r)}else if(!a.dialogue)battleSay(c,"I need a better opening.");}
+battle.turn++;battleRefresh();render();scheduleAutosave();if(!battleTeams().enemies.length)battleLog("The Fellowship wins!");else if(!battleTeams().fellows.length)battleLog("The enemy side wins!");else battleLog("The Fellowship's turn is complete.");}catch(err){battleLog("Fellowship turn error: "+err.message+". Check the AI connection or try again.");}finally{battle.busy=false;$("battleFellowTurn").disabled=false;battleRefresh()}}
+$("battleFellowTurn").onclick=battleFellowTurn;
 
 })();
 </script>
