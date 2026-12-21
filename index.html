@@ -317,9 +317,9 @@ async function cloudLoadSelected(){
  if(!confirm("Load this cloud world into the game? Your existing local autosave will remain stored, but the current screen will change."))return;
  $("cloudLoadBtn").disabled=true;
  try{
-  const {data,error}=await cloudClient.from("worlds").select("snapshot,name").eq("id",id).single();
+  const {data,error}=await cloudClient.from("worlds").select("snapshot,name,version").eq("id",id).single();
   if(error)throw error;
-  const d=data.snapshot;if(!d||!Array.isArray(d.characters))throw new Error("This cloud save has an unsupported format.");
+  const d=data.snapshot;if(!d||!Array.isArray(d.characters))throw new Error("This cloud save has an unsupported format.");localStorage.setItem(cloudMapKey(),JSON.stringify({worldId:id,version:Number(data.version||1)}));
   cols=d.cols||16;rows=d.rows||12;characters=d.characters;
   characters.forEach(c=>{c.needs=c.needs||{energy:100,social:50,hunger:0};c.relationships=c.relationships||{};c.memories=c.memories||[];c.gender=c.gender||"unspecified";c.voiceName=c.voiceName||""});
   mapData=d.mapData||"";$("mapImage").src=mapData;$("campaignName").value=data.name||d.name||"Cloud world";
