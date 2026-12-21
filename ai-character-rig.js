@@ -1,7 +1,8 @@
 /* ==========================================================================
-   CHARACTER RIG — manual transparent-layer puppet animation.
-   Each imported PNG remains an independently transformable body part.
-   No network calls, paid APIs, or hidden image transformations.
+   CHARACTER RIG — local, manual, pivot-based 2D character animation.
+   Transparent PNG layers are editable independently. Pivots let limbs rotate
+   around shoulders/hips rather than spinning around their image centres.
+   This is a deterministic animation editor, not an automatic AI rigging model.
    ========================================================================== */
 (()=>{
 "use strict";
@@ -9,62 +10,103 @@ const $=id=>document.getElementById(id);
 const parts=[];
 let selected=-1,baseWidth=128,baseHeight=128;
 const status=(message,error=false)=>{const el=$("rigStatus");if(el){el.textContent=message;el.classList.toggle("error",error)}};
-const controls=["rigSelectedPart","rigPartX","rigPartY","rigPartRotation","rigResetPart","rigRemovePart","rigGenerateAnimation"];
+const controls=["rigSelectedPart","rigPartX","rigPartY","rigPartRotation","rigPivotX","rigPivotY","rigResetPart","rigRemovePart","rigGenerateAnimation"];
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 function setEnabled(enabled){controls.forEach(id=>{const el=$(id);if(el)el.disabled=!enabled})}
-function loadImage(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.onload=()=>{const image=new Image();image.onload=()=>resolve({name:file.name.replace(/\.[^.]+$/,""),image,src:String(reader.result),x:Math.round((baseWidth-image.naturalWidth)/2),y:Math.round((baseHeight-image.naturalHeight)/2),rotation:0});image.onerror=()=>reject(new Error("Could not decode "+file.name));image.src=String(reader.result)};reader.readAsDataURL(file)})}
+function guessPivot(name,w,h){
+ const n=name.toLowerCase();
+ if(/head|helmet|hair/.test(n))return{x:Math.round(w/2),y:h};
+ if(/arm|forearm|hand|wing/.test(n))return{x:Math.round(w/2),y:0};
+ if(/leg|thigh|shin|foot/.test(n))return{x:Math.round(w/2),y:0};
+ return{x:Math.round(w/2),y:Math.round(h/2)};
+}
+function loadImage(file){return new Promise((resolve,reject)=>{
+ const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read "+file.name));
+ reader.onload=()=>{const image=new Image();image.onload=()=>{
+  const name=file.name.replace(/\.[^.]+$/,""),pivot=guessPivot(name,image.naturalWidth,image.naturalHeight);
+  resolve({name,image,src:String(reader.result),x:Math.round((baseWidth-image.naturalWidth)/2),y:Math.round((baseHeight-image.naturalHeight)/2),rotation:0,pivotX:pivot.x,pivotY:pivot.y});
+ };image.onerror=()=>reject(new Error("Could not decode "+file.name));image.src=String(reader.result)};
+ reader.readAsDataURL(file);
+})}
 function chooseCanvasSize(){const canvas=$("pixelCanvas");if(canvas&&canvas.width&&canvas.height){baseWidth=canvas.width;baseHeight=canvas.height}}
-function refreshSelect(){const select=$("rigSelectedPart");select.replaceChildren();parts.forEach((part,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=part.name||("Part "+(index+1));select.append(option)});select.disabled=!parts.length;setEnabled(parts.length>0);if(parts.length){selected=Math.max(0,Math.min(selected,parts.length-1));select.value=String(selected);showSelected()}else{selected=-1;select.add(new Option("No parts imported",""));status("Import transparent PNG body parts to start.")}}
-function showSelected(){const p=parts[selected];if(!p)return;$("rigPartX").value=String(p.x);$("rigPartY").value=String(p.y);$("rigPartRotation").value=String(p.rotation)}
+function refreshSelect(){
+ const select=$("rigSelectedPart");select.replaceChildren();
+ parts.forEach((part,index)=>{const option=document.createElement("option");option.value=String(index);option.textContent=part.name||("Part "+(index+1));select.append(option)});
+ select.disabled=!parts.length;setEnabled(parts.length>0);
+ if(parts.length){selected=clamp(selected,0,parts.length-1);select.value=String(selected);showSelected()}
+ else{selected=-1;select.add(new Option("No parts imported",""));status("Import transparent PNG body parts to start.")}
+}
+function showSelected(){const p=parts[selected];if(!p)return;
+ $("rigPartX").value=String(p.x);$("rigPartY").value=String(p.y);$("rigPartRotation").value=String(p.rotation);
+ $("rigPivotX").value=String(p.pivotX);$("rigPivotY").value=String(p.pivotY);
+}
+function motionForPart(part,phase,motion){
+ const n=part.name.toLowerCase(),wave=Math.sin(phase*2*Math.PI),fast=Math.sin(phase*4*Math.PI);
+ let angle=0,dx=0,dy=0;
+ const arm=/arm|forearm|hand|wing/.test(n),leg=/leg|thigh|shin|foot/.test(n),head=/head|helmet|hair/.test(n),torso=/torso|body|chest/.test(n);
+ if(motion==="idle"){dy=torso||head?-Math.sin(phase*2*Math.PI)*1.2:0;angle=arm?wave*.035:0}
+ if(motion==="walk"){angle=arm?-wave*.38:leg?wave*.48:0;dy=torso||head?Math.abs(fast)*1.5:0}
+ if(motion==="run"){angle=arm?-wave*.7:leg?wave*.82:0;dy=torso||head?Math.abs(fast)*2.5:0}
+ if(motion==="jump"){dy=torso||head?-Math.abs(wave)*baseHeight*.1:0;angle=leg?-.12:arm?.16:0}
+ if(motion==="wave"){angle=arm?-.15-Math.abs(wave)*.9:head?wave*.025:0}
+ if(motion==="dance"){angle=arm?wave*.55:leg?-wave*.42:torso?wave*.12:0;dx=torso?wave*baseWidth*.025:0;dy=fast*baseHeight*.018}
+ return{angle,dx,dy};
+}
 function render(phase=0,motion="idle",animate=false){
  const c=document.createElement("canvas");c.width=baseWidth;c.height=baseHeight;const ctx=c.getContext("2d");
- parts.forEach((part,index)=>{
-  let x=part.x,y=part.y,angle=part.rotation*Math.PI/180;
-  if(animate){
-   const wave=Math.sin(phase*2*Math.PI+(index*.71));
-   const fast=Math.sin(phase*4*Math.PI+(index*.71));
-   if(motion==="idle"){y+=Math.sin(phase*2*Math.PI)*1.5;angle+=wave*.025}
-   else if(motion==="walk"){y+=Math.abs(fast)*2.5;angle+=wave*.16}
-   else if(motion==="run"){y+=Math.abs(fast)*4;angle+=wave*.28}
-   else if(motion==="jump"){y-=Math.abs(Math.sin(phase*2*Math.PI))*baseHeight*.12;angle+=wave*.035}
-   else if(motion==="wave"){angle+=wave*(/arm|hand|forearm/i.test(part.name)?-.75:.035)}
-   else if(motion==="dance"){x+=wave*baseWidth*.025;y+=fast*baseHeight*.025;angle+=wave*.28}
-  }
-  ctx.save();ctx.translate(x+part.image.naturalWidth/2,y+part.image.naturalHeight/2);ctx.rotate(angle);ctx.drawImage(part.image,-part.image.naturalWidth/2,-part.image.naturalHeight/2);ctx.restore();
+ parts.forEach(part=>{
+  const pose=animate?motionForPart(part,phase,motion):{angle:0,dx:0,dy:0};
+  const angle=(part.rotation*Math.PI/180)+pose.angle;
+  const px=part.x+part.pivotX,py=part.y+part.pivotY;
+  ctx.save();ctx.translate(px+pose.dx,py+pose.dy);ctx.rotate(angle);
+  ctx.drawImage(part.image,-part.pivotX,-part.pivotY);ctx.restore();
  });
  return c;
 }
-function preview(){if(!parts.length)return;const c=render();window.AIArtEngine.loadLocalImage(c.toDataURL("image/png"));status(parts.length+" independent parts composed. Adjust any part or generate an animation.");}
+function preview(){if(!parts.length)return;const c=render();window.AIArtEngine.loadLocalImage(c.toDataURL("image/png"));status(parts.length+" layers composed. Set each pivot at its joint, then choose a motion.");}
 $("rigImportParts").addEventListener("click",()=>$("rigPartUpload").click());
 $("rigPartUpload").addEventListener("change",async event=>{
- const files=Array.from(event.target.files||[]).filter(file=>file.type.startsWith("image/"));
- if(!files.length)return;
+ const files=Array.from(event.target.files||[]).filter(file=>file.type==="image/png"||file.type==="image/webp");
+ if(!files.length){status("Choose transparent PNG or WebP body-part images.",true);event.target.value="";return}
  chooseCanvasSize();status("Importing "+files.length+" transparent layer(s)…");
  try{const loaded=await Promise.all(files.map(loadImage));loaded.forEach(part=>parts.push(part));selected=parts.length-1;refreshSelect();preview()}
  catch(error){status(error.message,true)}
  event.target.value="";
 });
 $("rigSelectedPart").addEventListener("change",event=>{selected=Number(event.target.value);showSelected()});
-function updatePart(){const p=parts[selected];if(!p)return;p.x=Number($("rigPartX").value)||0;p.y=Number($("rigPartY").value)||0;p.rotation=Number($("rigPartRotation").value)||0;preview()}
-["rigPartX","rigPartY","rigPartRotation"].forEach(id=>$(id).addEventListener("input",updatePart));
-$("rigResetPart").addEventListener("click",()=>{const p=parts[selected];if(!p)return;p.x=Math.round((baseWidth-p.image.naturalWidth)/2);p.y=Math.round((baseHeight-p.image.naturalHeight)/2);p.rotation=0;showSelected();preview()});
+function updatePart(){
+ const p=parts[selected];if(!p)return;
+ p.x=Number($("rigPartX").value)||0;p.y=Number($("rigPartY").value)||0;
+ p.rotation=Number($("rigPartRotation").value)||0;
+ p.pivotX=clamp(Number($("rigPivotX").value)||0,0,p.image.naturalWidth);
+ p.pivotY=clamp(Number($("rigPivotY").value)||0,0,p.image.naturalHeight);
+ preview();
+}
+["rigPartX","rigPartY","rigPartRotation","rigPivotX","rigPivotY"].forEach(id=>$(id).addEventListener("input",updatePart));
+$("rigResetPart").addEventListener("click",()=>{
+ const p=parts[selected];if(!p)return;const pivot=guessPivot(p.name,p.image.naturalWidth,p.image.naturalHeight);
+ p.x=Math.round((baseWidth-p.image.naturalWidth)/2);p.y=Math.round((baseHeight-p.image.naturalHeight)/2);
+ p.rotation=0;p.pivotX=pivot.x;p.pivotY=pivot.y;showSelected();preview();
+});
 $("rigRemovePart").addEventListener("click",()=>{if(selected<0)return;parts.splice(selected,1);selected=Math.min(selected,parts.length-1);refreshSelect();if(parts.length)preview()});
 $("rigGenerateAnimation").addEventListener("click",async()=>{
  if(!parts.length)return;
  const button=$("rigGenerateAnimation");button.disabled=true;
  try{
-  const count=Math.max(2,Math.min(60,Number($("rigFrameCount").value)||24)),motion=$("rigMotion").value;
-  status("Rendering "+count+" layered "+motion+" frames…");
-  // Yield periodically so the UI remains responsive on CPU-only laptops.
-  const frames=[];
+  const count=clamp(Number($("rigFrameCount").value)||24,2,60),motion=$("rigMotion").value,frames=[];
+  status("Rendering "+count+" pivot-based "+motion+" frames…");
   for(let index=0;index<count;index++){
    frames.push(render(index/count,motion,true).toDataURL("image/png"));
-   if(index%4===3)await new Promise(resolve=>setTimeout(resolve,0));
+   if(index%3===2)await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
   }
   window.AIArtEngine.loadLocalFrames(frames);
-  status("Created "+count+" editable frames from "+parts.length+" independently rigged layers. Preview, edit and export them below.");
+  status("Created "+count+" editable "+motion+" frames. Each named limb rotates around its configured pivot.");
  }catch(error){status("Animation failed: "+error.message,true)}
  finally{button.disabled=false}
 });
 setEnabled(false);
-window.AICharacterRig={getParts:()=>parts.map(({name,x,y,rotation,image})=>({name,x,y,rotation,width:image.naturalWidth,height:image.naturalHeight})),renderFrame:(phase,motion)=>render(phase,motion,true).toDataURL("image/png")};
+window.AICharacterRig={
+ getParts:()=>parts.map(({name,x,y,rotation,pivotX,pivotY,image})=>({name,x,y,rotation,pivotX,pivotY,width:image.naturalWidth,height:image.naturalHeight})),
+ renderFrame:(phase,motion)=>render(phase,motion,true).toDataURL("image/png")
+};
 })();
