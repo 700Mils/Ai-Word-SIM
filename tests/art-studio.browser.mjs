@@ -106,6 +106,15 @@ try {
   const gif = await gifDownload;
   assert.match(gif.suggestedFilename(), /animation\.gif$/);
 
+  // Verify a single still drawing can be turned into a multi-frame motion loop.
+  await page.locator("#stillMotionType").selectOption("float");
+  await page.locator("#stillMotionFrameCount").selectOption("6");
+  await page.locator("#createStillMotionBtn").click();
+  await page.waitForFunction(() => document.querySelectorAll("#frameStrip .frame-thumb").length === 6, null, { timeout: 10000 });
+  const generatedMotionFrames = await page.evaluate(() => window.AIArtEngine.state.frames);
+  assert.equal(generatedMotionFrames.length, 6, "still-frame motion tool should create six frames");
+  assert.ok(new Set(generatedMotionFrames).size > 1, "still-frame motion frames should contain visible movement");
+
   // Verify that two simulator accounts receive separate local project libraries.
   await page.evaluate(() => window.AIArtEngine.setLibraryUser("browser-test-account-A"));
   await page.locator("#newProjectBtn").click();
