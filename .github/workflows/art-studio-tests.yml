@@ -43,6 +43,8 @@ jobs:
           done
       - name: Run real-browser smoke tests
         run: node tests/art-studio.browser.mjs
+      - name: Test independent character rigging and animation
+        run: node tests/character-rig.browser.mjs
 
   neural-model-browser-test:
     runs-on: ubuntu-24.04
