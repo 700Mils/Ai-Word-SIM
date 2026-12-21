@@ -326,7 +326,58 @@ $("clearAIKey").onclick=()=>{$("aiApiKey").value="";sessionStorage.removeItem(AI
 // AI requests/prompts, world turns, needs, distance, and fallback simulation.
 // ============================================================================
 function updateAIStatus(message,kind=""){const el=$("aiStatus");el.textContent=message||($("aiApiKey").value.trim()?"API key ready · AI decisions enabled":"Not connected · Simulation uses the built-in behaviour system.");el.className="ai-status "+kind}
-async function requestAI(input){const key=$("aiApiKey").value.trim();if(!key)throw new Error("Enter your OpenAI API key first.");const model=$("aiModel").value.trim()||"gpt-6-luna";const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify({model,input,store:false,max_output_tokens:1300,text:{format:{type:"json_object"}}})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error&&data.error.message?data.error.message:"API request failed ("+response.status+").");const output=data.output_text||(data.output||[]).flatMap(item=>item.content||[]).filter(part=>part.type==="output_text").map(part=>part.text).join("\n");if(!output)throw new Error("The model returned no text.");return output}
+// AI RESPONSE TRANSPORT
+// Uses the OpenAI Responses API, gives requests a timeout, and turns API
+// failures into actionable messages instead of hiding the provider response.
+async function requestAI(input){
+ const key=$("aiApiKey").value.trim();
+ if(!key)throw new Error("No OpenAI API key is connected. Add your API key in AI character engine.");
+ const model=$("aiModel").value.trim()||"gpt-6-luna";
+ if(!model)throw new Error("Enter an OpenAI model name.");
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
+ let response,data={};
+ try{
+  response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},signal:controller.signal,body:JSON.stringify({model,input,store:false,max_output_tokens:1800,text:{format:{type:"json_object"}}})});
+  data=await response.json().catch(()=>({}));
+ }catch(error){
+  if(error.name==="AbortError")throw new Error("The AI request timed out after 60 seconds. Try again or use a smaller world.");
+  if(error instanceof TypeError)throw new Error("Could not reach OpenAI. Check your internet connection, browser extensions and network access.");
+  throw new Error(error.message||"The AI request failed before a response was received.");
+ }finally{clearTimeout(timeout)}
+ if(!response.ok){
+  const detail=data.error&&data.error.message?data.error.message:"";
+  const code=data.error&&data.error.code;
+  if(response.status===401)throw new Error("OpenAI rejected the API key. Check that it is correct and active.");
+  if(response.status===403)throw new Error("OpenAI denied this request. Check your API project permissions and model access.");
+  if(response.status===404)throw new Error("OpenAI could not find the requested model or endpoint. Check the model name: "+model+".");
+  if(response.status===429)throw new Error("OpenAI rate limit or billing limit reached. Check API usage, billing and limits.");
+  if(response.status>=500)throw new Error("OpenAI is temporarily unavailable ("+response.status+"). Try again shortly.");
+  throw new Error((detail||"OpenAI request failed ("+response.status+").")+(code?" ["+code+"]":""));
+ }
+ if(data.status==="incomplete")throw new Error("The AI response was incomplete"+(data.incomplete_details&&data.incomplete_details.reason?": "+data.incomplete_details.reason:"")+". Try reducing the number of characters or details.");
+ if(data.status==="failed")throw new Error(data.error&&data.error.message?data.error.message:"OpenAI reported that the response failed.");
+ const output=data.output_text||(data.output||[]).flatMap(item=>item.content||[]).filter(part=>part.type==="output_text").map(part=>part.text||"").join("\n");
+ if(!output.trim())throw new Error("OpenAI returned no text. Check model access and try again.");
+ return output;
+}
+// Accept JSON surrounded by Markdown fences or brief prose, while still
+// rejecting malformed output with a clear, recoverable error.
+function parseAIJSON(raw,context="AI"){
+ const source=String(raw||"").trim().replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"").trim();
+ try{return JSON.parse(source)}catch(_){}
+ const start=source.indexOf("{");
+ if(start>=0){
+  let depth=0,inString=false,escaped=false;
+  for(let i=start;i<source.length;i++){
+   const ch=source[i];
+   if(inString){if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch==='"')inString=false;continue}
+   if(ch==='"'){inString=true;continue}
+   if(ch==="{")depth++;
+   else if(ch==="}"&&--depth===0){try{return JSON.parse(source.slice(start,i+1))}catch(_){break}}
+  }
+ }
+ throw new Error(context+" returned invalid JSON. No actions were applied; try the turn again.");
+}
 $("testAI").onclick=async()=>{updateAIStatus("Testing model connection…");$("testAI").disabled=true;try{const answer=await requestAI("Reply with only the word READY.");updateAIStatus("Connected · Model replied: "+answer.trim().slice(0,50),"connected");note("AI model connection successful.")}catch(e){updateAIStatus("Connection failed · "+e.message,"error");note("AI connection failed: "+e.message)}finally{$("testAI").disabled=false}};
 function buildWorldPrompt(){
  const cast=characters.map(c=>({
@@ -721,7 +772,7 @@ async function controlledAITurn(){
  if(aiTurnBusy)return;if(!characters.some(c=>c.aiEnabled!==false)){note("AI control is off for every character. Turn on at least one character or control them manually.");return}
  aiTurnBusy=true;$("simStep").disabled=true;updateAIStatus("Characters are deciding…");
  try{
-  const raw=await requestAI(buildWorldPrompt());let result=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+  const raw=await requestAI(buildWorldPrompt());let result=parseAIJSON(raw,"World AI");
   if(!Array.isArray(result.actions))throw new Error("AI response did not contain an actions list.");
   simTurn++;
   for(const a of result.actions){
@@ -812,7 +863,7 @@ async function battleFellowTurn(){
   let actions=[];
   if($("aiApiKey").value.trim()){
    const prompt="You control only the AI-enabled Fellowship members in a turn-based battle. Stay true to each character's personality, self-image, traits, fears, speech style, backstory, goals, GM instructions and relationships. Characters may speak naturally, mock enemies, argue, joke, encourage each other, or react. Select only listed non-passive abilities; do not invent abilities. Respect ability range and energy cost. Pick a living enemy target. Return ONLY JSON {actions:[{id,abilityName,targetId,dialogue}]}. Fellowship: "+JSON.stringify(aiFellows.map(c=>({id:c.id,name:c.name,personality:c.personality,behaviour:c.behaviour,goal:c.goal,selfImage:c.selfImage,traits:c.traits,fears:c.fears,speechStyle:c.speechStyle,backstory:c.backstory,gmNotes:c.gmNotes,abilities:getAbilities(c).filter(a=>!/passive|always active|aura/i.test(a.type+" "+a.description)),health:c.health,energy:c.needs?.energy,relationships:c.relationships})))+" Enemies: "+JSON.stringify(t.enemies.map(c=>({id:c.id,name:c.name,health:c.health,abilities:getAbilities(c).filter(a=>!/passive|always active|aura/i.test(a.type+" "+a.description))})))+" Recent battle log: "+JSON.stringify(battle.lines.slice(-8));
-   const raw=await requestAI(prompt),obj=JSON.parse(raw.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,""));
+   const raw=await requestAI(prompt),obj=parseAIJSON(raw,"Battle AI");
    actions=Array.isArray(obj.actions)?obj.actions:[];
   }else{
    actions=aiFellows.map(c=>({id:c.id,abilityName:(getAbilities(c).find(a=>!/passive|always active|aura/i.test(a.type+" "+a.description))||{}).name,targetId:t.enemies[0].id,dialogue:Math.random()<.5?["Stay behind me!","Is that supposed to scare us?","I've got this.","Keep your guard up!"][Math.floor(Math.random()*4)]:null}));
