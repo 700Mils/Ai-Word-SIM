@@ -3,7 +3,7 @@
    Model: cfahlgren1/tessera-small-onnx (115 MB, CC BY-NC 4.0)
    Inference runs in the browser. The model files are cached locally.
    ========================================================================== */
-import { Tessera } from "https://huggingface.co/cfahlgren1/tessera-small-onnx/resolve/main/web/tessera.js";
+let Tessera = null;
 
 (() => {
   "use strict";
@@ -31,6 +31,12 @@ import { Tessera } from "https://huggingface.co/cfahlgren1/tessera-small-onnx/re
     setBusy(true);
     setStatus("Preparing the local model… the first download is about 115 MB.");
     try {
+      if (!Tessera) {
+        setStatus("Loading the free neural runtime…");
+        const runtime = await import("https://huggingface.co/cfahlgren1/tessera-small-onnx/resolve/main/web/tessera.js");
+        Tessera = runtime.Tessera;
+        if (!Tessera) throw new Error("The model runtime did not expose Tessera.");
+      }
       model = await Tessera.load({
         device: "auto",
         cache: true,
