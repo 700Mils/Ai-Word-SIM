@@ -10,6 +10,7 @@ This guide describes the current implementation in `index.html`. The app is stil
 - `ai-art-studio.html` — standalone AI Art Studio; the simulator embeds this same page in an overlay.
 - `ai-art-engine.js` — shared AI generation, image editing, pixel editing, animation-frame, GIF, spritesheet, and IndexedDB project logic.
 - `studio.html` — backwards-compatible redirect to the shared AI Art Studio.
+- `vendor/gif.js` and `vendor/gif.worker.js` — locally hosted GIF encoder and same-origin worker, with the MIT notice in `vendor/GIFJS-LICENSE.txt`.
 
 ## JavaScript sections
 
