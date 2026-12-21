@@ -24,7 +24,7 @@ def main() -> None:
                       dynamic_axes={"action_id": {0: "batch"},
                                     "phase": {0: "batch"},
                                     "joint_positions": {0: "batch"}},
-                      opset_version=17)
+                      opset_version=17, dynamo=False)
     print(f"Exported ONNX model to {destination}")
 
 
