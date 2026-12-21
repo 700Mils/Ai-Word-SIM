@@ -893,6 +893,28 @@ $("openArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.add("open");d
 document.addEventListener("DOMContentLoaded",()=>{$("closeArtStudioBtn").onclick=()=>{$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("artStudioOverlay").classList.contains("open")){$("artStudioOverlay").classList.remove("open");document.body.style.overflow=""}});
 
+/* ==========================================================================
+   AI ART STUDIO → SIMULATOR
+   Receive hand-edited sprites and frame sequences from the shared editor.
+   ========================================================================== */
+window.addEventListener("message",event=>{
+ if(event.origin!==location.origin||event.source!==$("artStudioFrame")?.contentWindow)return;
+ const data=event.data;
+ if(!data||data.type!=="AI_ART_STUDIO_ASSET"||typeof data.image!=="string"||!data.image.startsWith("data:image/"))return;
+ const frames=Array.isArray(data.frames)?data.frames.filter(x=>typeof x==="string"&&x.startsWith("data:image/")):[];
+ let c=currentChar();
+ if(!c){
+  const occupied=new Set(characters.map(x=>x.x+","+x.y));let x=Math.floor(cols/2),y=Math.floor(rows/2);
+  if(occupied.has(x+","+y)){let found=false;for(let yy=0;yy<rows&&!found;yy++)for(let xx=0;xx<cols&&!found;xx++)if(!occupied.has(xx+","+yy)){x=xx;y=yy;found=true}}
+  c={id:"char-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:String(data.name||"Studio sprite").slice(0,60),sprite:"",x,y,gender:"unspecified",voiceName:"",role:"ally",aiEnabled:true,health:100,defense:0,dieSides:20,dieModifier:0,pixelWidth:Number(data.width)||96,pixelHeight:Number(data.height)||96,animations:{},animState:"rest",needs:{energy:100,social:50,hunger:0},relationships:{},memories:[]};
+  characters.push(c);selected=c.id;
+ }
+ c.sprite=data.image;c.pixelWidth=Number(data.width)||c.pixelWidth||96;c.pixelHeight=Number(data.height)||c.pixelHeight||96;c.animationSpeed=Math.max(40,Math.min(1200,Number(data.delay)||180));c.animations=c.animations||{};
+ if(frames.length>1){c.animations.rest=frames;c.animations.move=frames.slice()}else{c.animations.rest=[];c.animations.move=[]}
+ c.animState="rest";render();saveCharacterLibrary();scheduleAutosave();
+ note((c.name||"Character")+(frames.length>1?" received the edited sprite and "+frames.length+" animation frames from AI Art Studio.":" received the edited sprite from AI Art Studio."));
+});
+
 })();
 </script>
 <div id="artStudioOverlay" aria-modal="true" role="dialog" aria-label="AI Art Studio"><button class="art-studio-close" id="closeArtStudioBtn">Close studio ✕</button><iframe id="artStudioFrame" title="AI Art Studio" src="./ai-art-studio.html?embedded=1"></iframe></div>\n</body></html>
