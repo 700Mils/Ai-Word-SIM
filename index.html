@@ -256,6 +256,9 @@ async function refreshCloudWorlds(){
  accountStatus("Loading your cloud worlds…");
  const {data,error}=await cloudClient.from("worlds").select("id,name,updated_at").order("updated_at",{ascending:false});
  if(error){accountStatus("Could not load cloud saves: "+error.message);return}
+ const {data:cloudChars,error:charError}=await cloudClient.from("characters").select("local_id,character_data").not("local_id","is",null);
+ if(charError){accountStatus("Cloud worlds loaded, but character library could not sync: "+charError.message)}
+ else if(cloudChars&&cloudChars.length){const merged=new Map((characterLibrary||[]).map(c=>[c.id,c]));cloudChars.forEach(row=>{if(row.character_data&&row.local_id&&!merged.has(row.local_id))merged.set(row.local_id,row.character_data)});characterLibrary=Array.from(merged.values());saveCharacterLibrary()}
  const sel=$("cloudWorldSelect");sel.innerHTML='<option value="">Choose a cloud world…</option>';
  (data||[]).forEach(w=>{const o=document.createElement("option");o.value=w.id;o.textContent=w.name+" · "+new Date(w.updated_at).toLocaleString();sel.append(o)});
  accountStatus("Signed in as "+(cloudUser.email||"your account")+" · "+(data||[]).length+" cloud world(s). Local saving remains active.");
@@ -270,8 +273,8 @@ async function cloudSaveCurrent(){
   if(error)throw error;
   const archived=(characterLibrary||[]);
   if(archived.length){
-   const rows=archived.map(c=>({user_id:cloudUser.id,name:String(c.name||"Character").slice(0,100),character_data:c}));
-   const {error:charError}=await cloudClient.from("characters").insert(rows);
+   const rows=archived.map(c=>({user_id:cloudUser.id,local_id:String(c.id),name:String(c.name||"Character").slice(0,100),character_data:c}));
+   const {error:charError}=await cloudClient.from("characters").upsert(rows,{onConflict:"user_id,local_id"});
    if(charError)throw charError;
   }
   accountStatus("Cloud save created successfully. Your local browser save is still kept.");
@@ -307,7 +310,7 @@ async function importLocalWorld(){
  if(error){accountStatus("Import failed: "+error.message);return}
  const archive=characterLibrary||[];
  if(archive.length){
-  const {error:ce}=await cloudClient.from("characters").insert(archive.map(c=>({user_id:cloudUser.id,name:String(c.name||"Character").slice(0,100),character_data:c})));
+  const {error:ce}=await cloudClient.from("characters").upsert(archive.map(c=>({user_id:cloudUser.id,local_id:String(c.id),name:String(c.name||"Character").slice(0,100),character_data:c})),{onConflict:"user_id,local_id"});
   if(ce){accountStatus("World imported, but character archive import failed: "+ce.message);await refreshCloudWorlds();return}
  }
  await refreshCloudWorlds();accountStatus("Local world and archived characters imported. Browser copies were kept.");
