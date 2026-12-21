@@ -180,6 +180,7 @@ setEnabled(false);
 window.AICharacterRig={
  getParts:()=>parts.map(({name,x,y,rotation,pivotX,pivotY,image})=>({name,x,y,rotation,pivotX,pivotY,width:image.naturalWidth,height:image.naturalHeight})),
  getSnapshot:()=>({width:baseWidth,height:baseHeight,parts:parts.map(({name,src,x,y,rotation,pivotX,pivotY})=>({name,src,x,y,rotation,pivotX,pivotY}))}),
+ clear(){parts.splice(0,parts.length);selected=-1;refreshSelect()},
  loadSnapshot,
  renderFrame:(phase,motion)=>render(phase,motion,true).toDataURL("image/png")
 };
