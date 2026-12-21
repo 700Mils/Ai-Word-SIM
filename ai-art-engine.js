@@ -66,7 +66,7 @@ function scheduleAutosave(){
  },650);
 }
 async function startNewProject(){
- stopManualPlayback();currentProjectId=null;state.frames=[];state.frameIndex=0;state.imageUrl="";
+ stopManualPlayback();currentProjectId=null;state.frames=[];state.frameIndex=0;state.imageUrl="";window.AICharacterRig?.clear?.();
  const canvas=$("pixelCanvas");if(canvas){canvas.hidden=true;canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height)}
  const image=$("resultImage");if(image){image.hidden=true;image.removeAttribute("src")}
  $("resultEmpty").hidden=false;$("frameStrip").innerHTML="";$("projectName").value="Untitled project";$("localPixelPrompt").value="";
@@ -88,14 +88,14 @@ async function loadProjects(){
  catch(e){host.textContent="Project library unavailable: "+e.message;return}
  all=all.filter(p=>p.id!=="autosave-recovery").sort((a,b)=>b.savedAt-a.savedAt);host.innerHTML="";
  if(!all.length){host.textContent="No saved projects yet.";return}
- all.forEach(p=>{const b=document.createElement("button");b.className="saved-project";b.textContent=p.name+" · "+new Date(p.savedAt).toLocaleDateString();b.onclick=async()=>{currentProjectId=p.id;$("projectName").value=p.name;if($("localPixelPrompt"))$("localPixelPrompt").value=p.prompt||"";state.frames=Array.isArray(p.frames)?p.frames.slice():[];state.frameIndex=Math.min(p.frameIndex||0,Math.max(0,state.frames.length-1));state.imageUrl=p.preview||state.frames[state.frameIndex]||"";renderFrames();if(state.imageUrl)showImage(state.imageUrl);if(p.rig&&window.AICharacterRig?.loadSnapshot)await window.AICharacterRig.loadSnapshot(p.rig);status("Project loaded. Changes will autosave to this project.")};host.append(b)});
+ all.forEach(p=>{const b=document.createElement("button");b.className="saved-project";b.textContent=p.name+" · "+new Date(p.savedAt).toLocaleDateString();b.onclick=async()=>{currentProjectId=p.id;$("projectName").value=p.name;if($("localPixelPrompt"))$("localPixelPrompt").value=p.prompt||"";state.frames=Array.isArray(p.frames)?p.frames.slice():[];state.frameIndex=Math.min(p.frameIndex||0,Math.max(0,state.frames.length-1));state.imageUrl=p.preview||state.frames[state.frameIndex]||"";renderFrames();if(state.imageUrl)showImage(state.imageUrl);if(p.rig&&window.AICharacterRig?.loadSnapshot)await window.AICharacterRig.loadSnapshot(p.rig);else window.AICharacterRig?.clear?.();status("Project loaded. Changes will autosave to this project.")};host.append(b)});
 }
 async function restoreRecovery(){
  try{
   const db=await projectDb();const recovery=await new Promise((resolve,reject)=>{const tx=db.transaction("projects","readonly"),req=tx.objectStore("projects").get("autosave-recovery");req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});db.close();
   if(!recovery||(!recovery.preview&&!recovery.frames?.length))return false;
   currentProjectId=null;$("projectName").value=recovery.name||"Recovered draft";if($("localPixelPrompt"))$("localPixelPrompt").value=recovery.prompt||"";
-  state.frames=Array.isArray(recovery.frames)?recovery.frames.slice():[];state.frameIndex=Math.min(recovery.frameIndex||0,Math.max(0,state.frames.length-1));state.imageUrl=recovery.preview||state.frames[state.frameIndex]||"";renderFrames();if(state.imageUrl)showImage(state.imageUrl);if(recovery.rig&&window.AICharacterRig?.loadSnapshot)await window.AICharacterRig.loadSnapshot(recovery.rig);
+  state.frames=Array.isArray(recovery.frames)?recovery.frames.slice():[];state.frameIndex=Math.min(recovery.frameIndex||0,Math.max(0,state.frames.length-1));state.imageUrl=recovery.preview||state.frames[state.frameIndex]||"";renderFrames();if(state.imageUrl)showImage(state.imageUrl);if(recovery.rig&&window.AICharacterRig?.loadSnapshot)await window.AICharacterRig.loadSnapshot(recovery.rig);else window.AICharacterRig?.clear?.();
   status("Recovered your last autosaved draft. Save it to add it to your project library.");return true;
  }catch(error){status("Could not check recovery data: "+(error.message||error),true);return false}
 }
