@@ -263,7 +263,7 @@ function restoreAutosave(){try{const data=JSON.parse(localStorage.getItem(AUTO_K
 catch(e){note("The previous autosave could not be restored. Try loading a saved campaign.")}}
 
 restoreAutosave();refreshSaves();sizeBoard();renderWorldHistory();renderLibrary();renderCharacterSocial();renderNeeds();
-})();
+
 
 /* Account mode is optional. The original local autosave and campaign storage remain enabled. */
 const SUPABASE_URL="https://bvyscotpnjatqxjfdfep.supabase.co";
@@ -529,5 +529,6 @@ runWorldTurn=function(){if(characters.some(c=>c.aiEnabled!==false)&&$("aiApiKey"
 const oldAddCharacter=addCharacter;
 addCharacter=function(){oldAddCharacter();setTimeout(()=>{const c=currentChar();if(c){c.aiEnabled=true;c.role="ally";c.dieSides=20;c.dieModifier=0;updateAdvancedUI();scheduleAutosave()}},0)};
 
+})();
 </script>
 </body></html>
