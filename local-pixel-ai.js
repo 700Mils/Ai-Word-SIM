@@ -59,6 +59,19 @@
     return match ? [ "#202733", "#" + match[1], "#8ba7b8", "#d9d0b8", "#ffffff" ] : palettes.default;
   }
 
+  function inferAction(prompt) {
+    const p = String(prompt || '').toLowerCase();
+    for (const action of ['running','walking','jumping','flying','attacking','waving','dancing','idle']) {
+      if (p.includes(action)) return action;
+    }
+    return 'walking';
+  }
+
+  function generateAnimation(options) {
+    const count = clamp(Number(options.frames) || 4, 2, 8);
+    return Array.from({ length: count }, (_, frame) => generate({ ...options, frame, frameCount: count }));
+  }
+
   function generate(options) {
     const prompt = String(options.prompt || "").trim();
     if (!prompt) throw new Error("Describe the character or creature you want to create.");
@@ -101,8 +114,17 @@
     const hasHorns = /horn|demon|devil|dragon|ram/.test(p);
     const hasTail = /tail|fox|cat|wolf|dragon|lizard/.test(p);
     const hasGlasses = /glasses|scientist|nerd/.test(p);
-    const bob = frame % 2 ? -1 : 0;
-    const armSwing = frame % 4 < 2 ? 0 : 1;
+    // Deterministic poses preserve identity, palette and proportions across frames.
+    const action = String(options.action || inferAction(prompt)).toLowerCase();
+    const frameCount = Math.max(2, Number(options.frameCount) || 4);
+    const phase = (frame % frameCount) / frameCount;
+    const wave = Math.sin(phase * Math.PI * 2);
+    const step = Math.round(wave * (action === 'running' ? 3 : 2));
+    const bob = action === 'jumping' ? -Math.max(0, Math.round(wave * 3 - 1)) : Math.round(wave * (action === 'running' ? 2 : 1));
+    const armSwing = action === 'waving' ? (frame % 2 ? -3 : 0) : action === 'attacking' ? (phase < .5 ? 3 : -1) : Math.round(wave * (action === 'running' ? 3 : 1));
+    const leftLeg = action === 'walking' || action === 'running' ? step : 0;
+    const rightLeg = -leftLeg;
+    const lean = action === 'running' ? 1 : 0;
 
     // Ground shadow and silhouette.
     ellipse(8, 28, 16, 2, "#111923");
@@ -135,15 +157,15 @@
       rect(9, 26 + bob, 5, 2, dark); rect(19, 26 + bob, 5, 2, dark);
     } else {
       // Legs, torso, arms, head.
-      rect(12, 21 + bob, 3, 7, outline); rect(17, 21 + bob, 3, 7, outline);
-      rect(12, 22 + bob, 2, 5, dark); rect(17, 22 + bob, 2, 5, dark);
-      rect(10, 27 + bob, 5, 2, outline); rect(16, 27 + bob, 5, 2, outline);
+      rect(12 - lean, 21 + bob + leftLeg, 3, 7, outline); rect(17 - lean, 21 + bob + rightLeg, 3, 7, outline);
+      rect(12 - lean, 22 + bob + leftLeg, 2, 5, dark); rect(17 - lean, 22 + bob + rightLeg, 2, 5, dark);
+      rect(10 - lean, 27 + bob + leftLeg, 5, 2, outline); rect(16 - lean, 27 + bob + rightLeg, 5, 2, outline);
       rect(10, 13 + bob, 12, 10, outline);
       rect(11, 14 + bob, 10, 8, hasArmor ? mid : dark);
-      rect(8, 14 + bob + armSwing, 3, 8, outline);
-      rect(21, 14 + bob - armSwing, 3, 8, outline);
-      rect(8, 20 + bob + armSwing, 3, 3, mid);
-      rect(21, 20 + bob - armSwing, 3, 3, mid);
+      rect(8 - lean, 14 + bob + armSwing, 3, 8, outline);
+      rect(21 - lean, 14 + bob - armSwing, 3, 8, outline);
+      rect(8 - lean, 20 + bob + armSwing, 3, 3, mid);
+      rect(21 - lean, 20 + bob - armSwing, 3, 3, mid);
       rect(12, 4 + bob, 8, 9, outline);
       rect(13, 5 + bob, 6, 7, robot ? mid : light);
       if (hasArmor || robot) {
@@ -229,7 +251,7 @@
     });
   }
 
-  window.LocalPixelAI = { generate };
+  window.LocalPixelAI = { generate, generateAnimation, inferAction };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
