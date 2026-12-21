@@ -115,4 +115,5 @@ import { Tessera } from "https://huggingface.co/cfahlgren1/tessera-small-onnx/re
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
+  window.TesseraModelModuleLoaded = true;
 })();
