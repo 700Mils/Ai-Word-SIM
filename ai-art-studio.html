@@ -33,13 +33,25 @@
 </div>
 <button id="createStillMotionBtn" class="primary" style="width:100%;margin-top:8px">Create animation from this frame</button>
 <p class="status" id="stillMotionStatus" role="status" aria-live="polite"></p>
+<div class="divider"></div>
+<h2>Character rig · Independent transparent layers</h2>
+<p class="hint">Import a character split into transparent PNG parts (for example: head, torso, upper arms, forearms and legs). Position and rotate each part independently, then generate editable animation frames. This is a manual layered rig, not automatic AI segmentation.</p>
+<input id="rigPartUpload" type="file" accept="image/png,image/webp,image/*" multiple hidden>
+<button id="rigImportParts" class="primary" style="width:100%">＋ Import transparent character parts</button>
+<label for="rigSelectedPart">Selected body part</label><select id="rigSelectedPart" disabled><option>No parts imported</option></select>
+<div class="two"><div><label for="rigPartX">X position</label><input id="rigPartX" type="number" value="0" step="1" disabled></div><div><label for="rigPartY">Y position</label><input id="rigPartY" type="number" value="0" step="1" disabled></div></div>
+<label for="rigPartRotation">Rotation (degrees)</label><input id="rigPartRotation" type="range" min="-180" max="180" value="0" disabled>
+<div class="two"><button id="rigResetPart" disabled>Reset part</button><button id="rigRemovePart" disabled>Remove part</button></div>
+<div class="two"><div><label for="rigMotion">Motion</label><select id="rigMotion"><option value="idle">Idle / breathing</option><option value="walk">Walk</option><option value="run">Run</option><option value="jump">Jump</option><option value="wave">Wave</option><option value="dance">Dance</option></select></div><div><label for="rigFrameCount">Frames</label><select id="rigFrameCount"><option>12</option><option selected>24</option><option>30</option><option>60</option></select></div></div>
+<button id="rigGenerateAnimation" class="primary" style="width:100%" disabled>Generate layered animation frames</button>
+<p class="status" id="rigStatus" role="status" aria-live="polite">Import transparent PNG body parts to start.</p>
 <h2>Drawing tools</h2><div class="two"><button class="active" data-pixel-tool="pencil">✎ Pencil</button><button data-pixel-tool="eraser">⌫ Eraser</button><button data-pixel-tool="move">✥ Move drawing</button><button data-pixel-tool="fill">▧ Bucket fill</button><button data-pixel-tool="eyedropper">◉ Pick colour</button><button data-pixel-tool="line">／ Line</button><button data-pixel-tool="rect">□ Rectangle</button><button data-pixel-tool="ellipse">◯ Ellipse</button></div><div class="two" style="margin-top:8px"><div><label for="pixelColor">Brush colour</label><input id="pixelColor" type="color" value="#75d6b0"></div><div><label for="pixelBrush">Brush size</label><input id="pixelBrush" type="number" min="1" max="64" value="4"></div></div><div class="two" style="margin-top:8px"><div><label for="pixelWidth">Canvas width (px)</label><input id="pixelWidth" type="number" min="8" max="512" value="64"></div><div><label for="pixelHeight">Canvas height (px)</label><input id="pixelHeight" type="number" min="8" max="512" value="64"></div></div><button id="resizePixelCanvas" style="width:100%;margin-top:8px">Resize all frames to these pixels</button><div class="two" style="margin-top:8px"><button id="pixelUndo">↶ Undo</button><button id="pixelRedo">↷ Redo</button></div><p class="hint">Use the pixel tools to draw, erase, fill, pick colours, draw shapes, or reposition artwork. Resizing applies to every saved frame without smoothing.</p>
 <div class="exports"><button id="exportPngBtn">Export PNG</button><button id="exportGifBtn">Export GIF</button><button id="exportSheetBtn">Export spritesheet</button></div>
 <div class="two" style="margin-top:8px"><button id="newProjectBtn">＋ New project</button><button id="saveProjectBtn">Save project</button></div><button id="refreshProjectsBtn" style="width:100%;margin-top:8px">Refresh projects</button>
 <hr class="divider"><h2>Saved projects</h2><div id="savedProjects" class="hint">No saved projects yet.</div>
 <p class="note">Projects and generated frames are stored locally on this device. Signed-in simulator accounts use separate local libraries; guest projects stay in this browser profile. Art projects are not cloud-synced yet. Large images may exceed browser storage limits. The neural model is downloaded from its public model repository and cached in this browser. No paid API or generation service is used.</p>
 </section></main>
-<script>if(new URLSearchParams(location.search).has("embedded"))document.querySelector("header a").style.display="none";</script><script src="./ai-art-engine.js"></script><script src="./local-pixel-ai.js"></script><script type="module" src="./tessera-model.js"></script>
+<script>if(new URLSearchParams(location.search).has("embedded"))document.querySelector("header a").style.display="none";</script><script src="./ai-art-engine.js"></script><script src="./ai-character-rig.js"></script><script src="./local-pixel-ai.js"></script><script type="module" src="./tessera-model.js"></script>
 <script>
 (()=>{
  const embedded=window.parent!==window;
