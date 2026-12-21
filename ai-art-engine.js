@@ -42,9 +42,9 @@ function downloadBlob(blob,name){const url=URL.createObjectURL(blob);const a=doc
 function currentCanvas(){const c=$("pixelCanvas");if(c&&!c.hidden&&c.width)return c;const img=$("resultImage");if(!img||img.hidden)throw new Error("Generate or load an image first.");const c2=document.createElement("canvas");c2.width=img.naturalWidth;c2.height=img.naturalHeight;c2.getContext("2d").drawImage(img,0,0);return c2}
 function exportPng(){try{currentCanvas().toBlob(b=>b&&downloadBlob(b,"ai-art.png"),"image/png")}catch(e){status(e.message,true)}}
 function exportSheet(){try{const urls=state.frames.length?state.frames:[state.imageUrl];if(!urls[0])throw new Error("Create an image or animation first.");const cols=Math.ceil(Math.sqrt(urls.length)),rows=Math.ceil(urls.length/cols),images=urls.map(src=>{const i=new Image();i.src=src;return i});Promise.all(images.map(i=>new Promise((res,rej)=>{if(i.complete&&i.naturalWidth)res();else{i.onload=res;i.onerror=rej}}))).then(()=>{const w=Math.max(...images.map(i=>i.naturalWidth)),h=Math.max(...images.map(i=>i.naturalHeight)),c=document.createElement("canvas");c.width=cols*w;c.height=rows*h;const ctx=c.getContext("2d");images.forEach((im,n)=>ctx.drawImage(im,(n%cols)*w,Math.floor(n/cols)*h,w,h));c.toBlob(b=>b&&downloadBlob(b,"animation-spritesheet.png"),"image/png")}).catch(()=>status("Could not assemble the spritesheet.",true))}catch(e){status(e.message,true)}}
-// GIF stores frame delays in 10 ms units. A 17 ms preview target is
-// represented as 20 ms in GIF output (50 FPS maximum), not silently slowed to 80 ms.
-function gifFrameDelay(){const requested=Math.max(17,Math.min(1200,Number($("frameDelay")?.value)||180));return Math.max(20,Math.round(requested/10)*10)}
+// GIF frame delays are stored in 10 ms units, so GIF export is limited to 50 FPS.
+// The editor preview uses requestAnimationFrame and can target 60 FPS on a 60 Hz display.
+function gifFrameDelay(){const requested=Math.max(16.67,Math.min(1200,Number($("frameDelay")?.value)||180));return Math.max(20,Math.round(requested/10)*10)}
 async function exportGif(){const urls=state.frames.length?state.frames:[state.imageUrl];if(!urls[0]){status("Create animation frames first.",true);return}if(!window.GIF){status("GIF encoder did not load. Refresh the page and try again.",true);return}status("Preparing GIF…");const images=await Promise.all(urls.map(src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})));const w=Math.max(...images.map(i=>i.naturalWidth)),h=Math.max(...images.map(i=>i.naturalHeight));const gif=new GIF({workers:2,quality:10,width:w,height:h,workerScript:"./vendor/gif.worker.js"});images.forEach(i=>{const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(i,0,0,w,h);gif.addFrame(c,{copy:true,delay:gifFrameDelay()})});gif.on("finished",blob=>{downloadBlob(blob,"animation.gif");status("GIF exported.")});gif.on("progress",p=>status("Encoding GIF… "+Math.round(p*100)+"%"));gif.render()}
 function projectDb(){return new Promise((resolve,reject)=>{const databaseName=libraryUserId==="guest"?"AIArtStudioProjects":"AIArtStudioProjects_user_"+libraryUserId.replace(/[^a-zA-Z0-9_-]/g,"_");const req=indexedDB.open(databaseName,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("projects"))req.result.createObjectStore("projects",{keyPath:"id"})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function projectSnapshot(id,name){
@@ -198,9 +198,9 @@ async function toggleManualPlayback(){
   if(manualPlayback!==playback||playback.cancelled)return;
   let index=state.frameIndex%sources.length;
   drawPlaybackFrame(index,images);
-  // requestAnimationFrame follows the display refresh; a 17 ms frame
-  // duration targets approximately 60 FPS without interval-timer drift.
-  const frameDuration=Math.max(17,Math.min(1200,Number($("frameDelay").value)||17));
+  // requestAnimationFrame follows the display refresh. 16.67 ms targets
+  // 60 FPS on a 60 Hz display; slower displays/devices naturally run slower.
+  const frameDuration=Math.max(16.67,Math.min(1200,Number($("frameDelay").value)||16.67));
   if(button){button.textContent="■ Stop preview";button.disabled=false}
   const fps=Math.round(1000/frameDuration);
   status("Playing "+sources.length+" frames at up to "+fps+" FPS. Playback loops until stopped.");
