@@ -429,7 +429,8 @@ async function cloudSyncNow(){
   accountStatus("All changes saved locally and synced to your account.");
  }catch(e){
   try{localStorage.setItem(LOCAL_QUEUE_KEY,JSON.stringify(safeSnapshot()))}catch(x){}
-  setTimeout(()=>{if(cloudUser)scheduleCloudSync()},10000);\n  accountStatus("Cloud sync is waiting: "+(e.message||"connection problem")+". Your local backup is kept; it will retry.");
+  setTimeout(()=>{if(cloudUser)scheduleCloudSync()},10000);
+  accountStatus("Cloud sync is waiting: "+(e.message||"connection problem")+". Your local backup is kept; it will retry.");
  }finally{cloudSyncBusy=false}
 }
 function scheduleCloudSync(){if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(cloudSyncNow,2200)}
