@@ -40,6 +40,7 @@
 <div class="two"><button id="rigImportParts" class="primary">＋ Import separate parts</button><button id="rigAutoSeparate">✦ Auto-separate transparent PNG</button></div>
 <p class="note">Auto-separation detects disconnected opaque regions in a transparent image. It cannot split touching/overlapping limbs or infer hidden joints; those still need manual editing.</p>
 <label for="rigSelectedPart">Selected body part</label><select id="rigSelectedPart" disabled><option>No parts imported</option></select>
+<label for="rigPartName">Layer name (e.g. head, torso, arm-left, leg-right)</label><input id="rigPartName" type="text" value="" disabled maxlength="40">
 <div class="two"><div><label for="rigPartX">X position</label><input id="rigPartX" type="number" value="0" step="1" disabled></div><div><label for="rigPartY">Y position</label><input id="rigPartY" type="number" value="0" step="1" disabled></div></div>
 <label for="rigPartRotation">Rotation (degrees)</label><input id="rigPartRotation" type="range" min="-180" max="180" value="0" disabled>
 <div class="two"><div><label for="rigPivotX">Joint pivot X (inside image)</label><input id="rigPivotX" type="number" min="0" value="0" disabled></div><div><label for="rigPivotY">Joint pivot Y (inside image)</label><input id="rigPivotY" type="number" min="0" value="0" disabled></div></div><p class="note">Set the pivot where the limb attaches to the body (shoulder, hip, neck). The part rotates around that point. File names such as arm.png, leg.png, head.png and torso.png help choose default motion.</p>
