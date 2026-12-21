@@ -382,7 +382,7 @@ initAccountSystem();
 
 /* Reliable multi-layer saves + structured GM/character systems. */
 const LOCAL_BACKUP_KEY="worldSimAutosaveBackupV1",LOCAL_QUEUE_KEY="worldSimCloudQueueV1";
-let cloudSyncTimer=null,cloudSyncBusy=false,cloudVersion=0,cloudWorldId=null,rollPending=null;
+let cloudSyncTimer=null,cloudSyncBusy=false,cloudVersion=0,cloudWorldId=null,rollPending=null,rollQueue=[];
 function idbOpen(){return new Promise((resolve,reject)=>{const req=indexedDB.open("AIWorldSimulatorSafeSaves",1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains("snapshots"))db.createObjectStore("snapshots")};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function idbPut(key,value){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readwrite");tx.objectStore("snapshots").put(value,key);tx.oncomplete=()=>{db.close();resolve(true)};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function idbGet(key){const db=await idbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction("snapshots","readonly"),req=tx.objectStore("snapshots").get(key);req.onsuccess=()=>{db.close();resolve(req.result||null)};req.onerror=()=>{db.close();reject(req.error)}})}
@@ -476,10 +476,11 @@ $("charDefense").onchange=()=>{const c=currentChar();if(c){c.defense=Math.max(0,
 $("gmUseAbility").onclick=()=>{const c=currentChar(),a=c&&getAbilities(c).find(x=>x.name===$("charAttackChoice").value),t=characters.find(x=>x.id===$("gmAttackTarget").value);if(!c||!a)return note("Select a character and listed ability first.");if(a.type.toLowerCase()==="attack"&&!t)return note("Choose an attack target.");if(a.requiresRoll){rollPending={characterId:c.id,characterName:c.name,abilityName:a.name,action:{abilityName:a.name,targetId:t&&t.id}};updateDiceUI();note(c.name+" needs a GM roll for "+a.name+".");return}applyAbility(c,a,t);render();scheduleAutosave()};
 const renderWithAdvanced=render;
 render=function(){renderWithAdvanced();updateAdvancedUI();updateDiceUI()};
+function queueRoll(item){if(rollPending)rollQueue.push(item);else rollPending=item;updateDiceUI()}
 function updateDiceUI(){
  const c=currentChar();const die=$("gmDie");if(!die)return;
- die.textContent=c?"🎲 Roll "+c.name+"'s d"+Number(c.dieSides||$("diceSides").value):"🎲 Select a character first";
- die.classList.toggle("roll-pending",!!(rollPending&&c&&rollPending.characterId===c.id));
+ die.textContent=rollPending?"🎲 Resolve "+rollPending.characterName+"'s roll":"🎲 "+(c?"Roll "+c.name+"'s d"+Number(c.dieSides||$("diceSides").value):"Select a character first");
+ die.classList.toggle("roll-pending",!!rollPending);
  $("diceSides").value=String(c&&c.dieSides||20);$("diceModifier").value=String(c&&c.dieModifier||0);
  $("diceResult").textContent=rollPending?(rollPending.characterName+" needs a roll for "+rollPending.abilityName+". Tap the die to resolve it."):"No roll pending.";
 }
@@ -491,7 +492,7 @@ $("gmDie").onclick=()=>{
  const face=1+Math.floor(Math.random()*sides),total=face+modifier,dc=Number($("diceDC").value||10),success=total>=dc;
  const detail=c.name+" rolled "+face+" + "+modifier+" = "+total+" vs DC "+dc+" · "+(success?"SUCCESS":"FAILURE");
  $("diceResult").textContent=detail;note(detail);recordEvent(detail,[c.id]);
- if(rollPending){const pending=rollPending;rollPending=null;if(success&&pending.action){if(pending.action.abilityName){const a=getAbilities(c).find(x=>x.name===pending.action.abilityName),t=characters.find(x=>x.id===pending.action.targetId);if(a)applyAbility(c,a,t)}if(pending.action.moveTo&&Number.isInteger(pending.action.moveTo.x)&&Number.isInteger(pending.action.moveTo.y)){c.x=Math.max(0,Math.min(cols-1,pending.action.moveTo.x));c.y=Math.max(0,Math.min(rows-1,pending.action.moveTo.y))}if(pending.action.memory)recordEvent(c.name+": "+String(pending.action.memory).slice(0,220),[c.id]);if(pending.action.dialogue)showSubtitle({speaker:c.id,text:String(pending.action.dialogue).slice(0,800)});note(c.name+" completed "+pending.abilityName+".")}else note(c.name+" failed to complete "+pending.abilityName+".");render();scheduleAutosave()}
+ if(rollPending){const pending=rollPending;rollPending=null;if(success&&pending.action){if(pending.action.abilityName){const a=getAbilities(c).find(x=>x.name===pending.action.abilityName),t=characters.find(x=>x.id===pending.action.targetId);if(a)applyAbility(c,a,t)}if(pending.action.moveTo&&Number.isInteger(pending.action.moveTo.x)&&Number.isInteger(pending.action.moveTo.y)){c.x=Math.max(0,Math.min(cols-1,pending.action.moveTo.x));c.y=Math.max(0,Math.min(rows-1,pending.action.moveTo.y))}if(pending.action.memory)recordEvent(c.name+": "+String(pending.action.memory).slice(0,220),[c.id]);if(pending.action.dialogue)showSubtitle({speaker:c.id,text:String(pending.action.dialogue).slice(0,800)});note(c.name+" completed "+pending.abilityName+".")}else note(c.name+" failed to complete "+pending.abilityName+".");render();scheduleAutosave();rollPending=rollQueue.shift()||null}
  updateDiceUI();
 };
 
@@ -517,8 +518,8 @@ async function controlledAITurn(){
    const target=a.targetId?characters.find(x=>x.id===a.targetId):null;
    if(a.targetId&&!target){note(c.name+" selected an unknown target; action rejected.");continue}
    if(a.requiresRoll||(ability&&ability.requiresRoll)){
-    rollPending={characterId:c.id,characterName:c.name,abilityName:ability?ability.name:(a.abilityName||"requested action"),action:{moveTo:a.moveTo,memory:a.memory,dialogue:a.dialogue,abilityName:ability&&ability.name,targetId:target&&target.id}};
-    note(c.name+" requests a Game Master roll for "+rollPending.abilityName+".");updateDiceUI();continue;
+    queueRoll({characterId:c.id,characterName:c.name,abilityName:ability?ability.name:(a.abilityName||"requested action"),action:{moveTo:a.moveTo,memory:a.memory,dialogue:a.dialogue,abilityName:ability&&ability.name,targetId:target&&target.id}});
+    note(c.name+" requests a Game Master roll for "+(ability?ability.name:(a.abilityName||"requested action"))+".");continue;
    }
    c.needs=c.needs||{energy:100,social:50,hunger:0};c.needs.energy=Math.max(0,(c.needs.energy??100)-1);c.needs.hunger=Math.min(100,(c.needs.hunger??0)+2);
    if(a.moveTo&&Number.isInteger(a.moveTo.x)&&Number.isInteger(a.moveTo.y)&&a.moveTo.x>=0&&a.moveTo.x<cols&&a.moveTo.y>=0&&a.moveTo.y<rows){c.x=a.moveTo.x;c.y=a.moveTo.y}
@@ -530,7 +531,7 @@ async function controlledAITurn(){
  }catch(e){updateAIStatus("AI error · "+e.message,"error");note("AI turn failed: "+e.message+". No AI actions were applied.");}
  finally{aiTurnBusy=false;$("simStep").disabled=false}
 }
-runWorldTurn=function(){if(characters.some(c=>c.aiEnabled!==false)&&$("aiApiKey").value.trim())return controlledAITurn();if(characters.some(c=>c.aiEnabled!==false))return simulationTurn();note("AI is off for all characters. Use manual controls or enable AI for a character.")};
+runWorldTurn=function(){if(characters.some(c=>c.aiEnabled!==false)&&$("aiApiKey").value.trim())return controlledAITurn();return simulationTurn()};
 
 })();
 </script>
