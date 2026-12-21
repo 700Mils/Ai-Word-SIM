@@ -6,8 +6,11 @@ on:
       - "ai-art-engine.js"
       - "ai-character-rig.js"
       - "local-pixel-ai.js"
-      - "tessera-model.js"
-      - "tessera-worker.js"
+      - "lilipixel-local.js"
+      - "ai-generator-server.py"
+      - "requirements-ai-generator.txt"
+      - "start-ai-generator.bat"
+      - "tests/lilipixel-model.test.py"
       - "index.html"
       - "vendor/**"
       - "tests/art-studio.browser.mjs"
@@ -46,27 +49,21 @@ jobs:
       - name: Test independent character rigging and animation
         run: node tests/character-rig.browser.mjs
 
-  neural-model-browser-test:
+  lilipixel-model-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          node-version: 20
-      - name: Install Playwright
-        run: npm install --no-save playwright@1.52.0
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Start local site
-        run: |
-          python3 -m http.server 4173 --directory . > /tmp/art-studio-neural-server.log 2>&1 &
-          echo $! > /tmp/art-studio-neural-server.pid
-          for i in $(seq 1 20); do
-            curl --fail http://127.0.0.1:4173/ai-art-studio.html >/dev/null && break
-            sleep 1
-          done
-      - name: Test local neural model load and generation
-        run: node tests/neural-model.browser.mjs
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-ai-generator.txt
+      - name: Install CPU PyTorch
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install local model runtime
+        run: python -m pip install -r requirements-ai-generator.txt
+      - name: Load the real model and generate prompt-specific sprites
+        run: python tests/lilipixel-model.test.py
