@@ -65,15 +65,34 @@ try {
 
   await page.locator("#manualDuplicateFrame").click();
   assert.equal(await page.locator("#frameStrip .frame-thumb").count(), 2, "duplicate should create second frame");
+
+  // Make frame 2 visibly different, then prove playback really advances and loops.
+  await page.locator("#pixelColor").fill("#ff0000");
+  await page.locator('[data-pixel-tool="fill"]').click();
+  const fillBounds = await canvas.boundingBox();
+  await page.mouse.click(fillBounds.x + 2, fillBounds.y + 2);
+  await page.locator("#frameStrip .frame-thumb").first().click();
+  await page.locator("#frameDelay").fill("100");
+  await page.locator("#manualPlayBtn").click();
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#pixelCanvas");
+    const p = c.getContext("2d").getImageData(0, 0, 1, 1).data;
+    return p[0] > 200 && p[1] < 80 && p[3] > 200;
+  }, null, { timeout: 3000 });
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#pixelCanvas");
+    const p = c.getContext("2d").getImageData(0, 0, 1, 1).data;
+    return p[3] === 0;
+  }, null, { timeout: 3000 });
+  await page.locator("#manualStopBtn").click();
+  assert.equal(await page.locator("#manualPlayBtn").textContent(), "▶ Preview animation");
+
   await page.locator("#onionSkinToggle").click();
   assert.equal(await page.locator("#onionSkinToggle").getAttribute("aria-pressed"), "true");
   await page.waitForTimeout(300);
   assert.equal(await page.locator("#onionSkinCanvas").evaluate(c => c.style.display), "block", "onion skin should show previous frame");
 
-  await page.locator("#manualPlayBtn").click();
-  await page.waitForTimeout(250);
-  await page.locator("#manualStopBtn").click();
-  assert.equal(await page.locator("#manualPlayBtn").textContent(), "▶ Preview animation");
+
 
   // Verify unsaved edits are recovered after a full browser reload.
   await page.waitForTimeout(1000);
