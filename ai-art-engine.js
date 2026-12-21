@@ -75,8 +75,76 @@ function updateManualFrameLabel(){const label=$("manualFrameLabel");if(label)lab
 function selectManualFrame(index){stopManualPlayback();captureManualFrame();if(!state.frames.length)return;state.frameIndex=(index+state.frames.length)%state.frames.length;showImage(state.frames[state.frameIndex]);renderFrames();scheduleAutosave()}
 function addManualFrame(duplicate){stopManualPlayback();captureManualFrame();const canvas=$("pixelCanvas");if(!canvas.width||canvas.hidden){status("Import or open a drawing first.",true);return}const src=duplicate?canvas.toDataURL("image/png"):(()=>{const c=document.createElement("canvas");c.width=canvas.width;c.height=canvas.height;return c.toDataURL("image/png")})();state.frames.splice(state.frameIndex+1,0,src);state.frameIndex++;showImage(src);renderFrames();scheduleAutosave();status(duplicate?"Frame duplicated.":"Blank frame added.")}
 function deleteManualFrame(){stopManualPlayback();if(!state.frames.length)return;if(state.frames.length===1){const c=document.createElement("canvas");c.width=$("pixelCanvas").width||64;c.height=$("pixelCanvas").height||64;state.frames=[c.toDataURL("image/png")];state.frameIndex=0}else{state.frames.splice(state.frameIndex,1);state.frameIndex=Math.min(state.frameIndex,state.frames.length-1)}showImage(state.frames[state.frameIndex]);renderFrames();scheduleAutosave();status("Frame deleted.")}
-function stopManualPlayback(){if(manualPlayback){clearInterval(manualPlayback);manualPlayback=null}if($("manualPlayBtn"))$("manualPlayBtn").textContent="▶ Preview animation"}
-function toggleManualPlayback(){if(manualPlayback){stopManualPlayback();return}captureManualFrame();if(state.frames.length<2){status("Add at least two frames to preview animation.",true);return}let i=0;$("manualPlayBtn").textContent="■ Stop preview";manualPlayback=setInterval(()=>{state.frameIndex=i%state.frames.length;showImage(state.frames[state.frameIndex]);renderFrames();i++},Math.max(40,Number($("frameDelay").value)||180))}
+function stopManualPlayback(){
+ if(manualPlayback){
+  if(manualPlayback.timer)clearInterval(manualPlayback.timer);
+  manualPlayback.cancelled=true;
+  manualPlayback=null;
+ }
+ const button=$("manualPlayBtn");
+ if(button){button.textContent="▶ Preview animation";button.disabled=false}
+}
+function preloadAnimationFrame(src){
+ return new Promise((resolve,reject)=>{
+  const image=new Image();
+  image.onload=()=>resolve(image);
+  image.onerror=()=>reject(new Error("One of the animation frames could not be loaded."));
+  image.src=src;
+  if(image.complete&&image.naturalWidth)resolve(image);
+ });
+}
+function drawPlaybackFrame(index,images){
+ const canvas=$("pixelCanvas"),image=images[index];
+ if(!canvas||!image)return;
+ if(canvas.width!==image.naturalWidth||canvas.height!==image.naturalHeight){
+  canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+ }
+ const context=canvas.getContext("2d");
+ context.clearRect(0,0,canvas.width,canvas.height);
+ context.drawImage(image,0,0);
+ canvas.hidden=false;
+ state.frameIndex=index;
+ state.imageUrl=state.frames[index];
+ const preview=$("resultEmpty");if(preview)preview.hidden=true;
+ const result=$("resultImage");if(result)result.hidden=true;
+ const strip=$("frameStrip");
+ if(strip)strip.querySelectorAll(".frame-thumb").forEach((button,i)=>button.classList.toggle("active",i===index));
+ updateManualFrameLabel();
+ updateOnionSkin();
+}
+async function toggleManualPlayback(){
+ if(manualPlayback){stopManualPlayback();return}
+ captureManualFrame();
+ if(state.frames.length<2){status("Add at least two frames to preview animation.",true);return}
+ const playback={timer:null,cancelled:false};
+ manualPlayback=playback;
+ const button=$("manualPlayBtn");
+ if(button){button.textContent="Preparing animation…";button.disabled=true}
+ status("Preparing "+state.frames.length+" animation frames…");
+ try{
+  // Preload every frame before playback. This prevents image decoding from
+  // racing the timer and skipping frames on slower computers.
+  const sources=state.frames.slice();
+  const images=await Promise.all(sources.map(preloadAnimationFrame));
+  if(manualPlayback!==playback||playback.cancelled)return;
+  let index=state.frameIndex%sources.length;
+  drawPlaybackFrame(index,images);
+  const delay=Math.max(40,Math.min(1200,Number($("frameDelay").value)||180));
+  if(button){button.textContent="■ Stop preview";button.disabled=false}
+  status("Playing "+sources.length+" frames at "+delay+" ms per frame. Playback loops until stopped.");
+  playback.timer=setInterval(()=>{
+   if(manualPlayback!==playback){clearInterval(playback.timer);return}
+   index=(index+1)%sources.length;
+   drawPlaybackFrame(index,images);
+  },delay);
+ }catch(error){
+  if(manualPlayback===playback){
+   manualPlayback=null;
+   if(button){button.textContent="▶ Preview animation";button.disabled=false}
+   status("Could not play animation: "+(error.message||error),true);
+  }
+ }
+}
 function initPixelTools(){
  const canvas=$("pixelCanvas");if(!canvas)return;
  let active="pencil",painting=false,last=null,origin=null,moveData=null,moveStart=null,history=[],future=[];
@@ -90,7 +158,7 @@ function initPixelTools(){
  function commit(){state.imageUrl=canvas.toDataURL("image/png");if(state.frames.length)state.frames[state.frameIndex]=state.imageUrl;else state.frames=[state.imageUrl];renderFrames();scheduleAutosave()}
  function setTool(name){active=name;document.querySelectorAll("[data-pixel-tool]").forEach(b=>b.classList.toggle("active",b.dataset.pixelTool===name));const labels={pencil:"Pencil selected.",eraser:"Eraser selected.",move:"Move tool: drag the drawing to reposition it.",fill:"Bucket fill selected.",eyedropper:"Pick a colour from the canvas.",line:"Line tool selected.",rect:"Rectangle tool selected.",ellipse:"Ellipse tool selected."};status(labels[name]||"Drawing tool selected.")}
  document.querySelectorAll("[data-pixel-tool]").forEach(b=>b.onclick=()=>setTool(b.dataset.pixelTool));
- canvas.addEventListener("pointerdown",e=>{if(canvas.hidden)return;e.preventDefault();const p=point(e);if(active==="eyedropper"){const a=ctx().getImageData(p.x,p.y,1,1).data;$("pixelColor").value="#"+Array.from(a).slice(0,3).map(v=>v.toString(16).padStart(2,"0")).join("");return}remember();painting=true;last=p;origin=p;canvas.setPointerCapture(e.pointerId);if(active==="move"){moveData=ctx().getImageData(0,0,canvas.width,canvas.height);moveStart=p}else if(active==="fill")floodFill(p.x,p.y);else if(active==="pencil"||active==="eraser")stamp(p)});
+ canvas.addEventListener("pointerdown",e=>{if(canvas.hidden)return;if(manualPlayback)stopManualPlayback();e.preventDefault();const p=point(e);if(active==="eyedropper"){const a=ctx().getImageData(p.x,p.y,1,1).data;$("pixelColor").value="#"+Array.from(a).slice(0,3).map(v=>v.toString(16).padStart(2,"0")).join("");return}remember();painting=true;last=p;origin=p;canvas.setPointerCapture(e.pointerId);if(active==="move"){moveData=ctx().getImageData(0,0,canvas.width,canvas.height);moveStart=p}else if(active==="fill")floodFill(p.x,p.y);else if(active==="pencil"||active==="eraser")stamp(p)});
  canvas.addEventListener("pointermove",e=>{if(!painting)return;const p=point(e),c=ctx();if(active==="move"&&moveData){c.clearRect(0,0,canvas.width,canvas.height);c.putImageData(moveData,p.x-moveStart.x,p.y-moveStart.y);return}if(active==="pencil"||active==="eraser")line(last,p);last=p});
  canvas.addEventListener("pointerup",e=>{if(!painting)return;const p=point(e);if(active==="line")line(origin,p);if(active==="rect"){const c=ctx();c.strokeStyle=$("pixelColor").value;c.lineWidth=1;c.strokeRect(origin.x+.5,origin.y+.5,p.x-origin.x,p.y-origin.y)}if(active==="ellipse"){const c=ctx();c.strokeStyle=$("pixelColor").value;c.lineWidth=1;c.beginPath();c.ellipse((origin.x+p.x)/2,(origin.y+p.y)/2,Math.abs(p.x-origin.x)/2,Math.abs(p.y-origin.y)/2,0,0,Math.PI*2);c.stroke()}painting=false;moveData=null;moveStart=null;commit()});
  canvas.addEventListener("pointercancel",()=>{painting=false;moveData=null;moveStart=null});
