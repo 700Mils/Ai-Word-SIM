@@ -47,6 +47,10 @@ try{
  await page.locator("#rigSelectedPart").selectOption("3");
  await page.locator("#rigPartName").fill("arm-left");
  assert.equal(await page.evaluate(()=>window.AICharacterRig.getParts()[3].name),"arm-left","layer names should be editable for motion mapping");
+ await page.locator("#rigGenerateAnimation").click();
+ await page.waitForFunction(()=>window.AIArtEngine?.state.frames.length===24,{},{timeout:10000});
+ await page.locator("#rigPivotX").fill("2");
+ assert.equal(await page.evaluate(()=>window.AIArtEngine.state.frames.length),24,"editing a rig pivot must not erase the generated animation timeline");
  assert.deepEqual(separatedParts.map(p=>[p.width,p.height]),[[5,5],[5,7],[6,6]]);
  assert.deepEqual(errors,[]);
  console.log("PASS: independent transparent layers, transforms and 24-frame animation.");
