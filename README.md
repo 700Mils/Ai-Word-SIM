@@ -52,7 +52,7 @@ Ai-Word-SIM/
 - Add or update source comments when introducing a major system.
 - Check JavaScript syntax after code changes and test the affected feature in the browser.
 - Do not put privileged Supabase credentials in frontend code.
-- The AI Art Studio does not call OpenAI, Replicate, Stability, Runway, or another paid generation API. The optional Tessera model is downloaded from its public model host and inference runs in the browser. The model is 16×16 and licensed CC BY-NC 4.0 (non-commercial use only).
+- The AI Art Studio does not call OpenAI, Replicate, Stability, Runway, or another paid generation API. AI sprite generation uses the free LiliPixel model, which runs on your own computer through `ai-generator-server.py` (see [README-AI-GENERATOR.md](README-AI-GENERATOR.md)). The manual editor, procedural placeholder generator and exports work in any browser without it. `tessera-model.js` and `tessera-worker.js` are an older in-browser model experiment that the Studio page no longer loads.
 
 ## Architecture note
 

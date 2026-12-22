@@ -104,4 +104,24 @@
   finally{send.disabled=false;send.textContent="↗ Send to simulator"}
  });
 })();
+</script>
+<script>
+/* Pixel canvas zoom: show small canvases in whole-number steps (a 64 px canvas is drawn 8x) so they are comfortable to edit.
+   Pointer mapping in the engine already scales by the on-screen size, and the zoom never exceeds the space available. */
+(()=>{
+ const canvas=document.getElementById("pixelCanvas"),onion=document.getElementById("onionSkinCanvas");
+ if(!canvas)return;
+ const target=520;
+ function fit(){
+  if(canvas.hidden||!canvas.width||!canvas.height){canvas.style.width=canvas.style.height="";return}
+  const host=canvas.parentElement,room=Math.max(120,(host?host.clientWidth:target)-34);
+  const scale=Math.floor(Math.min(target,room)/Math.max(canvas.width,canvas.height));
+  const w=canvas.width*scale,h=canvas.height*scale;
+  if(scale<2){canvas.style.width=canvas.style.height="";if(onion)onion.style.width=onion.style.height="";return}
+  canvas.style.width=w+"px";canvas.style.height=h+"px";canvas.style.maxHeight="none";canvas.style.maxWidth="none";
+  if(onion){onion.style.width=w+"px";onion.style.height=h+"px";onion.style.maxWidth="none";onion.style.maxHeight="none"}
+ }
+ new MutationObserver(fit).observe(canvas,{attributes:true,attributeFilter:["width","height","hidden"]});
+ window.addEventListener("resize",fit);fit();
+})();
 </script></body></html>

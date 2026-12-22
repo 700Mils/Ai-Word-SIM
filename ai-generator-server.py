@@ -96,7 +96,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status); self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data))); self.send_header("Cache-Control", "no-store")
         self.end_headers(); self.wfile.write(data)
+    def _same_origin_only(self):
+        """Reject web pages from other sites (and DNS-rebinding hosts) calling the local API."""
+        allowed_hosts = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+        host = (self.headers.get("Host") or "").lower()
+        origin = (self.headers.get("Origin") or "").lower()
+        if host not in allowed_hosts or (origin and origin not in {"http://" + h for h in allowed_hosts}):
+            self._json({"error": "Requests are only accepted from this computer's AI Art Studio page."}, 403)
+            return False
+        return True
     def do_GET(self):
+        if self.path.startswith("/api/") and not self._same_origin_only(): return
         if self.path == "/api/status":
             state = get_state(); state["model"] = MODEL_ID; state["local_only"] = True
             self._json(state); return
@@ -104,16 +114,19 @@ class Handler(SimpleHTTPRequestHandler):
             self._json({"ok": True, "service": "AI World Simulator local generator"}); return
         super().do_GET()
     def do_POST(self):
+        if not self._same_origin_only(): return
         if self.path != "/api/generate": self._json({"error": "Unknown API route."}, 404); return
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length < 2 or length > 12000: raise ValueError("Invalid request size.")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(payload, dict): raise ValueError("Request body must be a JSON object.")
             results = generate_sprites(payload.get("prompt", ""), payload.get("resolution", 32),
                 payload.get("count", 4), payload.get("seed", 1), payload.get("steps"),
                 payload.get("guidance", 3.5), payload.get("mode", "sprite"))
             self._json({"images": results, "status": get_state()})
         except ValueError as exc: self._json({"error": str(exc)}, 400)
+        except TypeError as exc: self._json({"error": "Invalid request value: " + str(exc)}, 400)
         except Exception as exc:
             traceback.print_exc(); update_state(generating=False, message="Generation failed: " + str(exc))
             self._json({"error": str(exc), "status": get_state()}, 500)
