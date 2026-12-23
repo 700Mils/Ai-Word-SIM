@@ -13,6 +13,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parent
 HOST, PORT = "127.0.0.1", 8765
 
@@ -163,7 +165,7 @@ def generate_sprites(prompt, resolution=32, count=4, seed=1, steps=None, guidanc
 
                 image = output.images[0].convert("RGBA")
                 if image.size != (resolution, resolution):
-                    image = image.resize((resolution, resolution), resample=__import__("PIL").Image.Resampling.LANCZOS)
+                    image = image.resize((resolution, resolution), resample=Image.Resampling.LANCZOS)
 
                 # Keep semi-transparent edge pixels instead of hardening them.
                 # SD normally returns opaque RGB images; this also handles any
