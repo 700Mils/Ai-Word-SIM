@@ -63,7 +63,7 @@ def load_model():
             TORCH = torch
             pipe = StableDiffusionPipeline.from_pretrained(
                 MODEL_ID,
-                torch_dtype=torch.float32,
+                torch_dtype=torch.bfloat16,
                 low_cpu_mem_usage=True,
                 use_safetensors=True,
             )
@@ -98,7 +98,7 @@ def load_model():
             raise
 
 
-def generate_sprites(prompt, resolution=32, count=4, seed=1, steps=None, guidance=7.0, mode="sprite"):
+def generate_sprites(prompt, resolution=32, count=4, seed=1, steps=None, guidance=6.0, mode="sprite"):
     prompt = str(prompt or "").strip()
     if not prompt:
         raise ValueError("Write a description first.")
@@ -149,10 +149,10 @@ def generate_sprites(prompt, resolution=32, count=4, seed=1, steps=None, guidanc
                 )
                 generator = torch.Generator(device="cpu").manual_seed(seed + index)
 
-                # SD 1.5 was trained around 512px. Generate high-resolution
-                # requests at that native size, then downsample cleanly to the
-                # requested sprite dimensions.
-                inference_size = 512 if resolution >= 128 else max(256, resolution * 4)
+                # SD 1.5 is optimized for 512x512 inference and works best
+                # for the 128/256 output sizes. 16/32px sprites may look softer
+                # because they are downscaled much further from the 512px image.
+                inference_size = 512
                 with torch.inference_mode():
                     output = pipe(
                         prompt=text_prompt,
@@ -165,17 +165,8 @@ def generate_sprites(prompt, resolution=32, count=4, seed=1, steps=None, guidanc
 
                 image = output.images[0].convert("RGBA")
                 if image.size != (resolution, resolution):
-                    image = image.resize((resolution, resolution), resample=Image.Resampling.LANCZOS)
+                    image = image.resize((resolution, resolution), resample=Image.Resampling.NEAREST)
 
-                # Keep semi-transparent edge pixels instead of hardening them.
-                # SD normally returns opaque RGB images; this also handles any
-                # alpha-bearing pipeline output without jagged threshold edges.
-                if resolution >= 128:
-                    alpha = image.getchannel("A").point(lambda value: 0 if value < 64 else value)
-                    image.putalpha(alpha)
-                elif resolution < 64:
-                    alpha = image.getchannel("A").point(lambda value: 0 if value < 128 else value)
-                    image.putalpha(alpha)
 
                 buffer = io.BytesIO()
                 image.save(buffer, format="PNG", optimize=True)
@@ -255,7 +246,7 @@ class Handler(SimpleHTTPRequestHandler):
                 payload.get("count", 4),
                 payload.get("seed", 1),
                 payload.get("steps"),
-                payload.get("guidance", 7.0),
+                payload.get("guidance", 6.0),
                 payload.get("mode", "sprite"),
             )
             self._json({"images": results, "status": get_state()})
