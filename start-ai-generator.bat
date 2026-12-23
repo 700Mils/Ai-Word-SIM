@@ -33,10 +33,13 @@ if not exist ".ai-generator-venv\installed.marker" (
   if errorlevel 1 goto :failed
   ".ai-generator-venv\Scripts\python.exe" -m pip install torch --index-url https://download.pytorch.org/whl/cpu
   if errorlevel 1 goto :failed
-  echo Installing the free image model runtime...
-  ".ai-generator-venv\Scripts\python.exe" -m pip install -r requirements-ai-generator.txt
-  if errorlevel 1 goto :failed
   echo installed> ".ai-generator-venv\installed.marker"
+)
+echo Checking and installing the image model requirements...
+".ai-generator-venv\Scripts\python.exe" -m pip install -r requirements-ai-generator.txt
+if errorlevel 1 (
+  if exist ".ai-generator-venv\installed.marker" del ".ai-generator-venv\installed.marker"
+  goto :failed
 )
 echo.
 echo Starting the local AI server...
